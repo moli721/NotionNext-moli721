@@ -566,21 +566,61 @@ const Style = () => {
         color: var(--heo-color-text-secondary);
         opacity: 0.8;
       }
+      /* 颜色跟着网站的白天 / 黑夜模式：白天是浅色面板，黑夜是 Sooty 的近黑配色 */
       #theme-heo .moli-gallery {
-        --g-bg: #0a0a0a;
-        --g-pill: #060606;
-        --g-line: rgba(255, 255, 255, 0.14);
-        --g-field: #161616;
-        --g-hover: rgba(255, 255, 255, 0.08);
-        --g-text: #ededef;
-        --g-dim: rgba(255, 255, 255, 0.5);
+        --g-bg: #ffffff;
+        --g-pill: #f4f4f6;
+        --g-line: rgba(0, 0, 0, 0.08);
+        --g-field: #f2f2f4;
+        --g-field-hover: #e8e8ec;
+        --g-chip: #ececef;
+        --g-hover: rgba(0, 0, 0, 0.05);
+        --g-active: rgba(0, 0, 0, 0.08);
+        --g-seg: #ffffff;
+        --g-text: #18181b;
+        --g-dim: rgba(0, 0, 0, 0.48);
+        --g-icon: rgba(0, 0, 0, 0.6);
+        --g-pop: rgba(255, 255, 255, 0.94);
+        --g-pop-shadow: 0 24px 48px -16px rgba(20, 24, 40, 0.25);
+        --g-tile: #ededf0;
+        --g-ring: #18181b;
+        --g-track: rgba(0, 0, 0, 0.15);
+        --g-hist: #f2f2f4;
+        --g-warn: #b7791f;
+        --g-toast-bg: #18181b;
+        --g-toast-fg: #ffffff;
+        --g-shadow: 0 30px 60px -30px rgba(15, 18, 40, 0.2), inset 0 0 0 1px rgba(0, 0, 0, 0.06);
         --g-spring: cubic-bezier(0.2, 0.9, 0.25, 1.12);
         position: relative;
         padding: 0.75rem;
         border-radius: 1.25rem;
         background: var(--g-bg);
         color: var(--g-text);
-        box-shadow: 0 30px 60px -30px rgba(15, 18, 40, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+        box-shadow: var(--g-shadow);
+      }
+      .dark #theme-heo .moli-gallery {
+        --g-bg: #0a0a0a;
+        --g-pill: #060606;
+        --g-line: rgba(255, 255, 255, 0.14);
+        --g-field: #161616;
+        --g-field-hover: #202022;
+        --g-chip: #232325;
+        --g-hover: rgba(255, 255, 255, 0.08);
+        --g-active: rgba(255, 255, 255, 0.14);
+        --g-seg: rgba(255, 255, 255, 0.14);
+        --g-text: #ededef;
+        --g-dim: rgba(255, 255, 255, 0.5);
+        --g-icon: rgba(255, 255, 255, 0.72);
+        --g-pop: rgba(22, 22, 24, 0.92);
+        --g-pop-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.7);
+        --g-tile: #18181a;
+        --g-ring: #ffffff;
+        --g-track: rgba(255, 255, 255, 0.18);
+        --g-hist: #151515;
+        --g-warn: #f5c46b;
+        --g-toast-bg: #ffffff;
+        --g-toast-fg: #111111;
+        --g-shadow: 0 30px 60px -30px rgba(15, 18, 40, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
       }
       #theme-heo .moli-gallery button { color: inherit; }
 
@@ -650,17 +690,17 @@ const Style = () => {
         width: 2rem;
         height: 2rem;
         border-radius: 999px;
-        color: rgba(255, 255, 255, 0.72);
+        color: var(--g-icon);
         transition: background-color 0.2s, color 0.2s, transform 0.2s var(--g-spring);
       }
       #theme-heo .moli-tool-clear { width: 1.6rem; height: 1.6rem; font-size: 0.75rem; }
       #theme-heo .moli-tool-btn:hover,
       #theme-heo .moli-tool-clear:hover,
-      #theme-heo .moli-tool-panel:hover { background: var(--g-hover); color: #fff; }
+      #theme-heo .moli-tool-panel:hover { background: var(--g-hover); color: var(--g-text); }
       #theme-heo .moli-tool-btn:active,
       #theme-heo .moli-tool-panel:active { transform: scale(0.9); }
-      #theme-heo .moli-tool-btn.is-open { background: rgba(255, 255, 255, 0.14); color: #fff; }
-      #theme-heo .moli-tool-btn.is-active { color: #fff; }
+      #theme-heo .moli-tool-btn.is-open { background: var(--g-active); color: var(--g-text); }
+      #theme-heo .moli-tool-btn.is-active { color: var(--g-text); }
       #theme-heo .moli-tool-btn.is-active::after {
         content: '';
         position: absolute;
@@ -677,7 +717,7 @@ const Style = () => {
         background: var(--g-pill);
         box-shadow: inset 0 0 0 1px var(--g-line);
       }
-      #theme-heo .moli-tool-panel.is-active { background: rgba(255, 255, 255, 0.14); color: #fff; }
+      #theme-heo .moli-tool-panel.is-active { background: var(--g-active); color: var(--g-text); }
 
       /* 弹出小面板：从按钮下方弹性展开 */
       #theme-heo .moli-pop {
@@ -690,10 +730,10 @@ const Style = () => {
         width: 16.5rem;
         padding: 0.75rem;
         border-radius: 1rem;
-        background: rgba(22, 22, 24, 0.92);
+        background: var(--g-pop);
         backdrop-filter: blur(18px) saturate(1.4);
         -webkit-backdrop-filter: blur(18px) saturate(1.4);
-        box-shadow: inset 0 0 0 1px var(--g-line), 0 24px 48px -12px rgba(0, 0, 0, 0.7);
+        box-shadow: inset 0 0 0 1px var(--g-line), var(--g-pop-shadow);
         transform-origin: top right;
         animation: moli-pop-in 0.32s var(--g-spring) both;
       }
@@ -715,13 +755,13 @@ const Style = () => {
       }
       #theme-heo .moli-pop-colors button:hover:not(:disabled) { background: var(--g-hover); }
       #theme-heo .moli-pop-colors button:disabled { opacity: 0.3; cursor: not-allowed; }
-      #theme-heo .moli-pop-colors button[aria-pressed='true'] { background: rgba(255, 255, 255, 0.14); }
+      #theme-heo .moli-pop-colors button[aria-pressed='true'] { background: var(--g-active); }
       #theme-heo .moli-pop-colors i {
         flex: none;
         width: 0.9rem;
         height: 0.9rem;
         border-radius: 50%;
-        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+        box-shadow: inset 0 0 0 1px var(--g-line);
       }
       #theme-heo .moli-pop-list { display: grid; gap: 0.1rem; max-height: 16rem; overflow-y: auto; }
       #theme-heo .moli-pop-list button {
@@ -735,12 +775,12 @@ const Style = () => {
         transition: background-color 0.2s;
       }
       #theme-heo .moli-pop-list button:hover { background: var(--g-hover); }
-      #theme-heo .moli-pop-list button[aria-pressed='true'] { background: rgba(255, 255, 255, 0.12); }
+      #theme-heo .moli-pop-list button[aria-pressed='true'] { background: var(--g-active); }
       #theme-heo .moli-pop-list button > i { width: 1rem; font-size: 0.75rem; color: var(--g-dim); }
       #theme-heo .moli-pop-list button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       #theme-heo .moli-pop-list small { font-size: 0.7rem; color: var(--g-dim); }
       #theme-heo .moli-pop-list em { font-style: normal; font-size: 0.75rem; color: var(--g-dim); font-variant-numeric: tabular-nums; }
-      #theme-heo .moli-pop-list .fa-check { color: #fff; font-size: 0.7rem; }
+      #theme-heo .moli-pop-list .fa-check { color: var(--g-text); font-size: 0.7rem; }
       #theme-heo .moli-pop-segment {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -761,9 +801,9 @@ const Style = () => {
         transition: background-color 0.2s, color 0.2s;
       }
       #theme-heo .moli-pop-segment button[aria-checked='true'] {
-        background: rgba(255, 255, 255, 0.14);
-        color: #fff;
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+        background: var(--g-seg);
+        color: var(--g-text);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
       }
       #theme-heo .moli-pop-slider {
         display: flex;
@@ -779,7 +819,7 @@ const Style = () => {
         flex: 1;
         height: 4px;
         border-radius: 999px;
-        background: rgba(255, 255, 255, 0.18);
+        background: var(--g-track);
         cursor: pointer;
       }
       #theme-heo .moli-gallery input[type='range']::-webkit-slider-thumb {
@@ -821,7 +861,7 @@ const Style = () => {
         animation: moli-pop-in 0.3s var(--g-spring) both;
         transition: background-color 0.2s;
       }
-      #theme-heo .moli-gallery-chips button:hover { background: rgba(255, 255, 255, 0.12); }
+      #theme-heo .moli-gallery-chips button:hover { background: var(--g-active); }
       #theme-heo .moli-gallery-chips button i:first-child { font-size: 0.7rem; color: var(--g-dim); }
       #theme-heo .moli-gallery-chips button i:last-child { font-size: 0.65rem; color: var(--g-dim); }
 
@@ -874,7 +914,7 @@ const Style = () => {
         flex: 1 1 0;
         min-width: 0.9rem;
         border-radius: 0.4rem;
-        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+        box-shadow: inset 0 0 0 1px var(--g-line);
         transition: transform 0.2s var(--g-spring);
       }
       #theme-heo .moli-info-swatches button:hover { transform: translateY(-2px) scale(1.06); }
@@ -891,7 +931,7 @@ const Style = () => {
         gap: 0.45rem;
         padding: 0.3rem 0.65rem;
         border-radius: 0.5rem;
-        background: #232325;
+        background: var(--g-chip);
         font-size: 0.8125rem;
       }
       #theme-heo .moli-info-chip i { font-size: 0.7rem; color: var(--g-dim); }
@@ -907,7 +947,7 @@ const Style = () => {
         line-height: 1.6;
       }
       #theme-heo .moli-info-field.is-link { transition: background-color 0.2s; }
-      #theme-heo .moli-info-field.is-link:hover { background: #202022; }
+      #theme-heo .moli-info-field.is-link:hover { background: var(--g-field-hover); }
       #theme-heo .moli-info-field.is-link i { font-size: 0.7rem; color: var(--g-dim); }
       #theme-heo .moli-info-row { display: flex; align-items: center; justify-content: space-between; }
       #theme-heo .moli-info-modes { display: flex; align-items: center; gap: 0.15rem; }
@@ -923,14 +963,14 @@ const Style = () => {
         box-shadow: inset 0 0 0 1px transparent;
         transition: box-shadow 0.2s, color 0.2s;
       }
-      #theme-heo .moli-info-modes button[aria-checked='true'] { color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.8); }
+      #theme-heo .moli-info-modes button[aria-checked='true'] { color: var(--g-text); box-shadow: inset 0 0 0 1.5px var(--g-ring); }
       #theme-heo .moli-info-modes i { width: 0.6rem; height: 0.6rem; border-radius: 50%; }
       #theme-heo .moli-info-hist {
         position: relative;
         height: 7.5rem;
         overflow: hidden;
         border-radius: 0.4rem 0.4rem 0 0;
-        background: #151515;
+        background: var(--g-hist);
       }
       #theme-heo .moli-info-hist canvas { display: block; width: 100%; height: 100%; }
       #theme-heo .moli-info-hist span {
@@ -943,7 +983,7 @@ const Style = () => {
       }
       #theme-heo .moli-info-gradient { height: 4px; margin-top: -0.45rem; border-radius: 0 0 2px 2px; background: linear-gradient(90deg, #000, #fff); }
       #theme-heo .moli-info-clip { font-size: 0.75rem; color: var(--g-dim); }
-      #theme-heo .moli-info-clip.is-warn { color: #f5c46b; }
+      #theme-heo .moli-info-clip.is-warn { color: var(--g-warn); }
       #theme-heo .moli-info-stats {
         display: grid;
         grid-template-columns: auto 1fr;
@@ -959,8 +999,8 @@ const Style = () => {
         justify-self: center;
         padding: 0.35rem 0.8rem;
         border-radius: 999px;
-        background: #fff;
-        color: #111;
+        background: var(--g-toast-bg);
+        color: var(--g-toast-fg);
         font-size: 0.75rem;
         font-weight: 600;
         animation: moli-pop-in 0.3s var(--g-spring) both;
@@ -976,7 +1016,7 @@ const Style = () => {
         padding: 0;
         overflow: hidden;
         border-radius: 0.6rem;
-        background: #18181a;
+        background: var(--g-tile);
         cursor: zoom-in;
         outline: 2px solid transparent;
         outline-offset: 2px;
@@ -989,7 +1029,7 @@ const Style = () => {
           outline-color 0.2s;
       }
       #theme-heo .moli-masonry-item:hover,
-      #theme-heo .moli-masonry-item:focus-visible { outline-color: rgba(255, 255, 255, 0.9); }
+      #theme-heo .moli-masonry-item:focus-visible { outline-color: var(--g-ring); }
       #theme-heo .moli-masonry-item img {
         display: block;
         width: 100%;
@@ -999,7 +1039,7 @@ const Style = () => {
       }
       #theme-heo .moli-masonry-item:hover img { transform: scale(1.03); }
       #theme-heo .moli-gallery.has-panel .moli-masonry-item { cursor: default; }
-      #theme-heo .moli-masonry-item.is-selected { outline-color: #fff; outline-width: 2.5px; }
+      #theme-heo .moli-masonry-item.is-selected { outline-color: var(--g-ring); outline-width: 2.5px; }
 
       /* 相册全屏查看 */
       #theme-heo .moli-viewer { position: fixed; inset: 0; z-index: 120; color: #fff; }
