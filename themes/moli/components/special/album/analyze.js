@@ -1,7 +1,7 @@
 /**
  * 相册照片的像素分析：主色、颜色分类、直方图。
  * Notion 的图片不允许网页读像素，所以走站内的 /_next/image 缩小后再读（同源，可读）。
- * 结果按图片地址缓存，同一张图只分析一次。
+ * 结果按图片地址缓存，同一张图只分析一次；读不到的图返回 null，下次重试。
  */
 
 const cache = new Map()
@@ -43,8 +43,17 @@ const loadPixels = (src, size) =>
     img.src = proxied(src, size)
   })
 
+// 成功的结果留着；失败的不留，下次再来时重新分析。失败返回 null
 const once = (key, make) => {
-  if (!cache.has(key)) cache.set(key, make().catch(() => null))
+  if (!cache.has(key)) {
+    cache.set(
+      key,
+      make().catch(() => {
+        cache.delete(key)
+        return null
+      })
+    )
+  }
   return cache.get(key)
 }
 
@@ -136,7 +145,7 @@ export const getPalette = src =>
   })
 
 /**
- * 直方图：r、g、b、亮度各 256 档的像素数，以及亮度的平均、标准差、中位数和暗部、高光溢出比例
+ * 直方图：r、g、b、亮度各 256 档的像素数，以及亮度的平均、标准差、中位数和近黑、近白像素的比例
  */
 export const getHistogram = src =>
   once(`h:${src}`, async () => {

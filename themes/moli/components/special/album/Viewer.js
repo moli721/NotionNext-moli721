@@ -5,11 +5,13 @@ import { THUMB_WIDTH } from './Masonry'
 
 const FULL_WIDTH = 2000
 const ZOOM = 2.5
+const CLOSE_MS = 450 // 和 .moli-viewer-photo 的过渡时间一致
 
 /**
  * 全屏查看：从缩略图的位置放大出来，关掉时缩回去。
  * 上面一排是同一组照片的缩略图，下面是页码、相册信息和放大按钮；
- * 双击照片放大，放大后移动鼠标看细节；键盘左右键翻页、Esc 关闭，手机左右滑动翻页。
+ * 双击照片放大，放大后移动鼠标看细节，手机上用手指拖；键盘左右键翻页、Esc 关闭，手机左右滑动翻页。
+ * 用原生 dialog 打开：键盘焦点留在里面，关闭后回到原来的照片上。
  */
 const Viewer = ({ list, index, ratios, onIndex, onClose }) => {
   const photo = list[index]
@@ -20,8 +22,10 @@ const Viewer = ({ list, index, ratios, onIndex, onClose }) => {
   const [loaded, setLoaded] = useState({})
   const [zoom, setZoom] = useState(false)
   const [origin, setOrigin] = useState('50% 50%')
+  const dialogRef = useRef(null)
+  const closeRef = useRef(null)
   const stripRef = useRef(null)
-  const touchX = useRef(null)
+  const touch = useRef(null)
   const ratio = ratios[photo.key] || 0.75
 
   useEffect(() => {
@@ -68,12 +72,16 @@ const Viewer = ({ list, index, ratios, onIndex, onClose }) => {
     return () => cancelAnimationFrame(raf)
   }, [stage, from])
 
+  // 关闭：照片墙上对应的那张不在屏幕里时先滚过去，再缩回它的位置；过渡走完才卸载
   const finish = useCallback(() => {
     if (stage === 'closing') return
     setZoom(false)
+    if (!thumbRect(photo.key)) {
+      document.querySelector(`[data-photo="${photo.key}"]`)?.scrollIntoView({ block: 'center' })
+    }
     setFrom(transformTo(thumbRect(photo.key), frame))
     setStage('closing')
-    setTimeout(() => onClose(), 320)
+    setTimeout(() => onClose(), CLOSE_MS)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, frame, photo.key, onClose])
 
@@ -87,19 +95,31 @@ const Viewer = ({ list, index, ratios, onIndex, onClose }) => {
 
   useEffect(() => {
     const onKey = e => {
-      if (e.key === 'Escape') finish()
-      else if (e.key === 'ArrowLeft') go(-1)
+      if (e.key === 'ArrowLeft') go(-1)
       else if (e.key === 'ArrowRight') go(1)
     }
     document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [go])
+
+  // 打开时把焦点放到关闭按钮，锁住背后的页面；滚动条常驻的电脑上给滚动条留着位置，页面不会左右跳
+  const ready = !!(root && frame)
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    const last = document.activeElement
+    if (!dialog.open) dialog.showModal()
+    closeRef.current?.focus({ preventScroll: true })
     const html = document.documentElement
-    const overflow = html.style.overflow
+    const { overflow, scrollbarGutter } = html.style
+    if (window.innerWidth > html.clientWidth) html.style.scrollbarGutter = 'stable'
     html.style.overflow = 'hidden'
     return () => {
-      document.removeEventListener('keydown', onKey)
       html.style.overflow = overflow
+      html.style.scrollbarGutter = scrollbarGutter
+      last?.focus?.({ preventScroll: true })
     }
-  }, [finish, go])
+  }, [ready])
 
   // 预读前后两张大图，翻页时不用等
   useEffect(() => {
@@ -117,13 +137,45 @@ const Viewer = ({ list, index, ratios, onIndex, onClose }) => {
     setOrigin(`${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`)
   }
 
-  if (!root || !frame) return null
+  // 手机：没放大时左右滑翻页；放大后手指拖着看细节（照片跟着手指走）
+  const onTouchStart = e => {
+    const t = e.touches[0]
+    const [ox, oy] = origin.split(' ').map(parseFloat)
+    touch.current = { x: t.clientX, y: t.clientY, ox, oy }
+  }
+  const onTouchMove = e => {
+    if (!zoom || !touch.current) return
+    const t = e.touches[0]
+    const r = e.currentTarget.getBoundingClientRect()
+    const clamp = v => Math.max(0, Math.min(100, v))
+    const x = clamp(touch.current.ox - ((t.clientX - touch.current.x) / (r.width * (ZOOM - 1))) * 100)
+    const y = clamp(touch.current.oy - ((t.clientY - touch.current.y) / (r.height * (ZOOM - 1))) * 100)
+    setOrigin(`${x}% ${y}%`)
+  }
+  const onTouchEnd = e => {
+    if (!touch.current) return
+    const dx = e.changedTouches[0].clientX - touch.current.x
+    touch.current = null
+    if (Math.abs(dx) > 50 && !zoom) go(dx < 0 ? 1 : -1)
+  }
+
+  if (!ready) return null
   const { album } = photo
   const meta = [album.name, album.time && formatDate(album.time), album.location].filter(Boolean)
 
   return createPortal(
-    <div className={`moli-viewer ${stage === 'open' ? 'is-open' : ''}`} role='dialog' aria-modal='true' aria-label='查看照片'>
+    <dialog
+      ref={dialogRef}
+      className={`moli-viewer ${stage === 'open' ? 'is-open' : ''}`}
+      aria-label='查看照片'
+      onCancel={e => {
+        e.preventDefault()
+        finish()
+      }}>
       <div className='moli-viewer-scrim' onClick={finish} />
+      <button ref={closeRef} type='button' className='moli-viewer-close' aria-label='关闭' onClick={finish}>
+        <i className='fas fa-times' />
+      </button>
 
       <div className='moli-viewer-strip' ref={stripRef}>
         {list.map((p, i) => (
@@ -137,13 +189,10 @@ const Viewer = ({ list, index, ratios, onIndex, onClose }) => {
               onIndex(i)
             }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={thumbOf(p.src, 200)} alt='' />
+            <img src={thumbOf(p.src, 200)} alt='' loading='lazy' />
           </button>
         ))}
       </div>
-      <button type='button' className='moli-viewer-close' aria-label='关闭' onClick={finish}>
-        <i className='fas fa-times' />
-      </button>
 
       <div
         className={`moli-viewer-photo ${zoom ? 'is-zoomed' : ''}`}
@@ -161,13 +210,9 @@ const Viewer = ({ list, index, ratios, onIndex, onClose }) => {
           setZoom(z => !z)
         }}
         onMouseMove={e => zoom && pointAt(e)}
-        onTouchStart={e => (touchX.current = e.touches[0].clientX)}
-        onTouchEnd={e => {
-          if (touchX.current === null) return
-          const dx = e.changedTouches[0].clientX - touchX.current
-          touchX.current = null
-          if (Math.abs(dx) > 50 && !zoom) go(dx < 0 ? 1 : -1)
-        }}>
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}>
         <div
           className='moli-viewer-zoom'
           style={{ transform: zoom ? `scale(${ZOOM})` : 'none', transformOrigin: origin }}>
@@ -197,24 +242,25 @@ const Viewer = ({ list, index, ratios, onIndex, onClose }) => {
       )}
 
       <div className='moli-viewer-bar'>
-        <span className='moli-viewer-count'>
-          {index + 1} / {list.length}
-        </span>
-        <span className='moli-viewer-meta'>{meta.join(' · ')}</span>
+        <p className='moli-viewer-info' aria-live='polite'>
+          <span className='moli-viewer-count'>
+            {index + 1} / {list.length}
+          </span>
+          <span className='moli-viewer-meta'>{meta.join(' · ')}</span>
+        </p>
         <button
           type='button'
           className='moli-viewer-tool'
-          aria-label={zoom ? '适应屏幕' : '放大'}
-          title={zoom ? '适应屏幕' : '放大（也可以双击照片）'}
+          title={zoom ? '回到整张照片' : '放大到 250%（也可以双击照片）'}
           onClick={() => {
             setOrigin('50% 50%')
             setZoom(z => !z)
           }}>
-          <i className={`fas ${zoom ? 'fa-compress' : 'fa-magnifying-glass-plus'}`} />
-          <span>{zoom ? `${Math.round(ZOOM * 100)}%` : '适应'}</span>
+          <i className={`fas ${zoom ? 'fa-compress' : 'fa-magnifying-glass-plus'}`} aria-hidden='true' />
+          <span>{zoom ? '适应屏幕' : '放大'}</span>
         </button>
       </div>
-    </div>,
+    </dialog>,
     root
   )
 }

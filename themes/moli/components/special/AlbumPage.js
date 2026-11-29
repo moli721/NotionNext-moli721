@@ -8,6 +8,27 @@ import Toolbar, { SORTS } from './album/Toolbar'
 import Viewer from './album/Viewer'
 import { formatDate, PageNotes } from './Shared'
 
+// 搜索日期时，「2026 年 5 月 1 日」「2026-05-01」「2026/5/1」「2026.5.1」都能搜到
+const dateTexts = time => {
+  if (!time) return []
+  const d = new Date(time + 8 * 3600 * 1000)
+  const [y, m, day] = [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()]
+  const pad = n => String(n).padStart(2, '0')
+  return [formatDate(time), `${y}-${pad(m)}-${pad(day)}`, `${y}/${m}/${day}`, `${y}.${m}.${day}`]
+}
+
+// 和样式里手机布局的断点一致：手机上没有信息面板
+const useNarrow = () => {
+  const [narrow, setNarrow] = useState(false)
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 767px)')
+    const read = () => setNarrow(media.matches)
+    read()
+    media.addEventListener('change', read)
+    return () => media.removeEventListener('change', read)
+  }, [])
+  return narrow
+}
 
 /**
  * 相册页（参考 Sooty 图库）：深色面板里一面瀑布流照片墙。
@@ -53,19 +74,34 @@ const AlbumPage = ({ post }) => {
   const [opened, setOpened] = useState(null)
   const [ratios, setRatios] = useState({})
   const [families, setFamilies] = useState({})
-  const [needColors, setNeedColors] = useState(false)
+  const [failed, setFailed] = useState({})
+  const [colorRun, setColorRun] = useState(0)
   const closeViewer = useCallback(() => setOpened(null), [])
+  const narrow = useNarrow()
+  const selecting = panel && !narrow
 
-  // 按颜色筛选要先知道每张照片的主色：第一次打开颜色面板时才开始分析，三张三张地来
+  // 按颜色筛选要先知道每张照片的主色：打开颜色面板时才开始分析，三张三张地来，分析出一张就能用一张。
+  // 读不到的照片记下来，下次打开颜色面板时再试
   useEffect(() => {
-    if (!needColors) return
+    if (!colorRun) return
     let alive = true
     const queue = photos.filter(p => !families[p.key])
     const worker = async () => {
       while (alive && queue.length) {
         const p = queue.shift()
         const result = await getPalette(p.src)
-        if (alive) setFamilies(prev => ({ ...prev, [p.key]: result?.families || [] }))
+        if (!alive) return
+        if (result) {
+          setFamilies(prev => ({ ...prev, [p.key]: result.families }))
+          setFailed(prev => {
+            if (!prev[p.key]) return prev
+            const next = { ...prev }
+            delete next[p.key]
+            return next
+          })
+        } else {
+          setFailed(prev => ({ ...prev, [p.key]: true }))
+        }
       }
     }
     Promise.all([worker(), worker(), worker()])
@@ -73,43 +109,61 @@ const AlbumPage = ({ post }) => {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [needColors, photos])
+  }, [colorRun, photos])
 
-  const analyzed = photos.length > 0 && photos.every(p => families[p.key])
-  const colorCounts = useMemo(() => {
-    if (!analyzed) return null
-    const counts = {}
-    photos
-      .filter(p => !albumId || p.album.id === albumId)
-      .forEach(p => families[p.key].forEach(f => (counts[f] = (counts[f] || 0) + 1)))
-    return counts
-  }, [analyzed, photos, families, albumId])
+  const colorProgress = useMemo(() => {
+    const analyzed = photos.filter(p => families[p.key]).length
+    const failedCount = photos.filter(p => failed[p.key]).length
+    return {
+      total: photos.length,
+      analyzed,
+      failed: failedCount,
+      done: colorRun > 0 && analyzed + failedCount >= photos.length
+    }
+  }, [photos, families, failed, colorRun])
 
-  const visible = useMemo(() => {
+  // 先按相册和搜索词筛，颜色的张数在这个范围里数
+  const base = useMemo(() => {
     const q = query.trim().toLowerCase()
     let list = photos.filter(p => !albumId || p.album.id === albumId)
     if (q) {
       list = list.filter(({ album }) =>
-        [album.name, album.location, album.description, album.time && formatDate(album.time)]
+        [album.name, album.location, album.description, ...dateTexts(album.time)]
           .filter(Boolean)
           .some(text => String(text).toLowerCase().includes(q))
       )
     }
+    return list
+  }, [photos, albumId, query])
+
+  const colorCounts = useMemo(() => {
+    const counts = {}
+    base.forEach(p => (families[p.key] || []).forEach(f => (counts[f] = (counts[f] || 0) + 1)))
+    return counts
+  }, [base, families])
+
+  const visible = useMemo(() => {
+    let list = base
     if (color) list = list.filter(p => families[p.key]?.includes(color))
     if (sort === 'new' || sort === 'old') {
       const dir = sort === 'new' ? -1 : 1
-      list = [...list].sort((a, b) => ((a.album.time || 0) - (b.album.time || 0)) * dir)
+      // 没填日期的相册不管哪个方向都排在最后
+      list = [...list].sort((a, b) => {
+        const [ta, tb] = [a.album.time, b.album.time]
+        if (!ta || !tb) return !ta - !tb
+        return (ta - tb) * dir
+      })
     } else if (sort === 'shuffle') {
       list = [...list].sort((a, b) => seeded(a.key, shuffle) - seeded(b.key, shuffle))
     }
     return list
-  }, [photos, albumId, query, color, families, sort, shuffle])
+  }, [base, color, families, sort, shuffle])
 
   // 信息面板开着时总要有一张选中的照片
   useEffect(() => {
-    if (!panel) return
+    if (!selecting) return
     if (!visible.some(p => p.key === selected)) setSelected(visible[0]?.key || null)
-  }, [panel, visible, selected])
+  }, [selecting, visible, selected])
 
   const selectedIndex = visible.findIndex(p => p.key === selected)
   const selectedPhoto = selectedIndex >= 0 ? visible[selectedIndex] : null
@@ -127,18 +181,15 @@ const AlbumPage = ({ post }) => {
     })
   }
 
-  // 信息面板开着时：左右键换选中的照片，空格全屏查看
-  const onKeyDown = e => {
-    if (!panel || opened !== null || e.target.tagName === 'INPUT') return
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      e.preventDefault()
-      const step = e.key === 'ArrowRight' ? 1 : -1
-      const next = visible[(selectedIndex + step + visible.length) % visible.length]
-      if (next) setSelected(next.key)
-    } else if (e.key === ' ' && selectedIndex >= 0) {
-      e.preventDefault()
-      setOpened(selectedIndex)
-    }
+  const clearFilters = () => {
+    setQuery('')
+    setColor(null)
+    chooseAlbum(null)
+  }
+
+  const closePanel = () => {
+    setPanel(false)
+    document.querySelector('[data-tool="panel"]')?.focus({ preventScroll: true })
   }
 
   const chips = [
@@ -165,58 +216,75 @@ const AlbumPage = ({ post }) => {
     <div id='moli-album'>
       <div className='moli-gallery-head'>
         <h1>{post?.title}</h1>
-        <p>
-          {albums.length} 本相册 · {photos.length} 张照片
-        </p>
+        {photos.length > 0 && (
+          <p>
+            {albums.length} 本相册 · {photos.length} 张照片
+          </p>
+        )}
       </div>
 
-      <section className={`moli-gallery ${panel ? 'has-panel' : ''}`} onKeyDown={onKeyDown}>
-        <Toolbar
-          total={photos.length}
-          albums={albums}
-          albumId={albumId}
-          onAlbum={chooseAlbum}
-          query={query}
-          onQuery={setQuery}
-          colorCounts={colorCounts}
-          color={color}
-          onColor={setColor}
-          onOpenColors={() => setNeedColors(true)}
-          sort={sort}
-          onSort={key => {
-            if (key === 'shuffle') setShuffle(s => s + 1)
-            setSort(key)
-          }}
-          layout={layout}
-          onLayout={setLayout}
-          size={size}
-          onSize={setSize}
-          gap={gap}
-          onGap={setGap}
-          panel={panel}
-          onPanel={() => setPanel(p => !p)}
-        />
-
-        {(chips.length > 0 || meta.length > 0) && (
-          <div className='moli-gallery-chips'>
-            {chips.map(c => (
-              <button key={c.key} type='button' onClick={c.clear} title='点一下取消'>
-                <i className={c.icon} />
-                {c.text}
-                <i className='fas fa-xmark' />
-              </button>
-            ))}
-            {meta.length > 0 && <span>{meta.join(' · ')}</span>}
+      {photos.length === 0 ? (
+        <section className='moli-gallery'>
+          <div className='moli-gallery-empty'>
+            <i className='far fa-images' aria-hidden='true' />
+            <p>相册暂时还没有照片</p>
           </div>
-        )}
+        </section>
+      ) : (
+        <section className={`moli-gallery ${panel ? 'has-panel' : ''}`}>
+          <Toolbar
+            total={photos.length}
+            shown={visible.length}
+            albums={albums}
+            albumId={albumId}
+            onAlbum={chooseAlbum}
+            query={query}
+            onQuery={setQuery}
+            colorCounts={colorCounts}
+            colorProgress={colorProgress}
+            color={color}
+            onColor={setColor}
+            onOpenColors={() => {
+              if (!colorProgress.done || colorProgress.failed) setColorRun(n => n + 1)
+            }}
+            sort={sort}
+            onSort={key => {
+              if (key === 'shuffle') setShuffle(s => s + 1)
+              setSort(key)
+            }}
+            layout={layout}
+            onLayout={setLayout}
+            size={size}
+            onSize={setSize}
+            gap={gap}
+            onGap={setGap}
+            panel={panel}
+            onPanel={() => setPanel(p => !p)}
+          />
 
-        <div className='moli-gallery-body'>
-          <div className='moli-gallery-grid'>
-            {photos.length === 0 && <div className='moli-gallery-empty'>还没有照片</div>}
-            {photos.length > 0 && visible.length === 0 && (
-              <div className='moli-gallery-empty'>没有符合条件的照片</div>
-            )}
-            {photos.length > 0 && (
+          {(chips.length > 0 || meta.length > 0) && (
+            <div className='moli-gallery-chips'>
+              {chips.map(c => (
+                <button key={c.key} type='button' onClick={c.clear} title='点一下取消'>
+                  <i className={c.icon} />
+                  {c.text}
+                  <i className='fas fa-xmark' />
+                </button>
+              ))}
+              {meta.length > 0 && <span>{meta.join(' · ')}</span>}
+            </div>
+          )}
+
+          <div className='moli-gallery-body'>
+            <div className='moli-gallery-grid'>
+              {visible.length === 0 && (
+                <div className='moli-gallery-empty'>
+                  <p>没有符合条件的照片</p>
+                  <button type='button' onClick={clearFilters}>
+                    清除筛选
+                  </button>
+                </div>
+              )}
               <Masonry
                 photos={photos}
                 visible={visible}
@@ -225,26 +293,27 @@ const AlbumPage = ({ post }) => {
                 gap={gap}
                 ratios={ratios}
                 setRatios={setRatios}
-                selectedKey={panel ? selected : null}
-                selecting={panel}
+                selectedKey={selecting ? selected : null}
+                selecting={selecting}
                 onSelect={setSelected}
                 onOpen={setOpened}
               />
-            )}
+            </div>
+            <aside className='moli-gallery-panel' aria-label='照片信息' aria-hidden={!selecting}>
+              {selecting && (
+                <InfoPanel
+                  photo={selectedPhoto}
+                  index={selectedIndex}
+                  total={visible.length}
+                  ratio={selectedPhoto ? ratios[selectedPhoto.key] : null}
+                  onOpen={() => setOpened(selectedIndex)}
+                  onClose={closePanel}
+                />
+              )}
+            </aside>
           </div>
-          <aside className='moli-gallery-panel' aria-hidden={!panel}>
-            {panel && (
-              <InfoPanel
-                photo={selectedPhoto}
-                index={selectedIndex}
-                total={visible.length}
-                ratio={selectedPhoto ? ratios[selectedPhoto.key] : null}
-                onOpen={() => setOpened(selectedIndex)}
-              />
-            )}
-          </aside>
-        </div>
-      </section>
+        </section>
+      )}
 
       <PageNotes post={post} />
 
@@ -255,7 +324,7 @@ const AlbumPage = ({ post }) => {
           ratios={ratios}
           onIndex={i => {
             setOpened(i)
-            if (panel) setSelected(visible[i].key)
+            if (selecting) setSelected(visible[i].key)
           }}
           onClose={closeViewer}
         />

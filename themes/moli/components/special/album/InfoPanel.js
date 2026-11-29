@@ -14,9 +14,9 @@ const MODES = [
 const SERIES = {
   dark: {
     rgb: [
-      ['r', 'rgba(255, 70, 70, 0.75)'],
-      ['g', 'rgba(48, 210, 120, 0.7)'],
-      ['b', 'rgba(70, 125, 255, 0.75)']
+      ['r', 'rgba(255, 70, 70, 0.6)'],
+      ['g', 'rgba(48, 210, 120, 0.55)'],
+      ['b', 'rgba(70, 125, 255, 0.6)']
     ],
     l: [['l', 'rgba(210, 210, 215, 0.85)']],
     r: [['r', 'rgba(255, 70, 70, 0.85)']],
@@ -60,13 +60,16 @@ const ratioText = ratio => {
   return [shape, text].filter(Boolean).join(' ')
 }
 
+const LOADING = 'loading'
+
 /**
  * 右侧信息面板（参考 Sooty）：选中照片的预览、主色色块（点一下复制色值）、
  * 相册信息、原图链接、直方图（RGB / 亮度 / 单通道）和亮度统计。
+ * 分析结果：LOADING 是还在算，null 是这张图读不到。
  */
-const InfoPanel = ({ photo, index, total, ratio, onOpen }) => {
-  const [palette, setPalette] = useState(null)
-  const [hist, setHist] = useState(null)
+const InfoPanel = ({ photo, index, total, ratio, onOpen, onClose }) => {
+  const [palette, setPalette] = useState(LOADING)
+  const [hist, setHist] = useState(LOADING)
   const [mode, setMode] = useState('rgb')
   const [copied, setCopied] = useState('')
   const canvasRef = useRef(null)
@@ -75,8 +78,8 @@ const InfoPanel = ({ photo, index, total, ratio, onOpen }) => {
   useEffect(() => {
     if (!photo) return
     let alive = true
-    setPalette(null)
-    setHist(null)
+    setPalette(LOADING)
+    setHist(LOADING)
     getPalette(photo.src).then(p => alive && setPalette(p))
     getHistogram(photo.src).then(h => alive && setHist(h))
     return () => {
@@ -86,7 +89,7 @@ const InfoPanel = ({ photo, index, total, ratio, onOpen }) => {
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || !hist) return
+    if (!canvas || !hist || hist === LOADING) return
     const dpr = window.devicePixelRatio || 1
     const W = canvas.clientWidth
     const H = canvas.clientHeight
@@ -117,10 +120,17 @@ const InfoPanel = ({ photo, index, total, ratio, onOpen }) => {
     })
   }, [hist, mode, dark])
 
+  // 剪贴板写进去了才说「已复制」；写不进去就把色值显示出来，自己选中复制
   const copy = hex => {
-    navigator.clipboard?.writeText(hex).catch(() => {})
-    setCopied(hex)
-    setTimeout(() => setCopied(c => (c === hex ? '' : c)), 1500)
+    const show = text => {
+      setCopied(text)
+      setTimeout(() => setCopied(c => (c === text ? '' : c)), 1800)
+    }
+    if (!navigator.clipboard) return show(`色值 ${hex}`)
+    navigator.clipboard.writeText(hex).then(
+      () => show(`已复制 ${hex}`),
+      () => show(`色值 ${hex}`)
+    )
   }
 
   if (!photo) {
@@ -134,80 +144,83 @@ const InfoPanel = ({ photo, index, total, ratio, onOpen }) => {
 
   const { album } = photo
   const pct = v => `${(v * 100).toFixed(1)}%`
+  const ready = hist && hist !== LOADING
 
   return (
     <div className='moli-info'>
-      <button type='button' className='moli-info-preview' onClick={onOpen} title='全屏查看'>
+      <div className='moli-info-head'>
+        <span>
+          第 {index + 1} / {total} 张
+        </span>
+        <button type='button' aria-label='收起照片信息' title='收起' onClick={onClose}>
+          <i className='fas fa-xmark' />
+        </button>
+      </div>
+
+      <button type='button' className='moli-info-preview' onClick={onOpen} aria-label='全屏查看' title='全屏查看'>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={thumbOf(photo.src, THUMB_WIDTH)} alt={album.name} />
       </button>
 
-      <div className='moli-info-swatches'>
-        {(palette?.colors || Array.from({ length: 8 }, () => null)).map((c, i) =>
-          c ? (
-            <button
-              key={c.hex + i}
-              type='button'
-              style={{ background: c.hex, flexGrow: Math.max(0.6, c.share * 8) }}
-              title={`${c.hex}（${Math.round(c.share * 100)}%）点一下复制`}
-              aria-label={`复制颜色 ${c.hex}`}
-              onClick={() => copy(c.hex)}
-            />
-          ) : (
-            <span key={i} className='is-loading' />
-          )
-        )}
-      </div>
+      {palette ? (
+        <div className='moli-info-swatches'>
+          {(palette === LOADING ? Array.from({ length: 8 }, () => null) : palette.colors).map((c, i) =>
+            c ? (
+              <button
+                key={c.hex + i}
+                type='button'
+                style={{ background: c.hex, flexGrow: Math.max(0.6, c.share * 8) }}
+                title={`${c.hex}（${Math.round(c.share * 100)}%）点一下复制`}
+                aria-label={`复制颜色 ${c.hex}`}
+                onClick={() => copy(c.hex)}
+              />
+            ) : (
+              <span key={i} className='is-loading' />
+            )
+          )}
+        </div>
+      ) : (
+        <p className='moli-info-note'>读不到这张照片的颜色</p>
+      )}
 
-      <div>
+      <div className='moli-info-about'>
         <h3 className='moli-info-title'>{album.name}</h3>
         <p className='moli-info-sub'>
-          第 {index + 1} / {total} 张{ratio ? ` · ${ratioText(ratio)}` : ''}
+          这本相册 {album.photos.length} 张{ratio ? ` · 这张是${ratioText(ratio)}` : ''}
         </p>
-      </div>
-
-      {album.time && (
-        <section>
-          <h4>日期</h4>
-          <span className='moli-info-chip'>
-            <i className='far fa-calendar' />
-            {formatDate(album.time)}
-          </span>
-        </section>
-      )}
-      {album.location && (
-        <section>
-          <h4>地点</h4>
-          <span className='moli-info-chip'>
-            <i className='fas fa-location-dot' />
-            {album.location}
-          </span>
-        </section>
-      )}
-      {album.description && (
-        <section>
-          <h4>简介</h4>
-          <p className='moli-info-field'>{album.description}</p>
-        </section>
-      )}
-      <section>
-        <h4>原图</h4>
+        {(album.time || album.location) && (
+          <div className='moli-info-chips'>
+            {album.time && (
+              <span className='moli-info-chip'>
+                <i className='far fa-calendar' aria-hidden='true' />
+                {formatDate(album.time)}
+              </span>
+            )}
+            {album.location && (
+              <span className='moli-info-chip'>
+                <i className='fas fa-location-dot' aria-hidden='true' />
+                {album.location}
+              </span>
+            )}
+          </div>
+        )}
+        {album.description && <p className='moli-info-desc'>{album.description}</p>}
         <a className='moli-info-field is-link' href={photo.src} target='_blank' rel='noopener noreferrer'>
           <span>在新标签页打开原图</span>
-          <i className='fas fa-arrow-up-right-from-square' />
+          <i className='fas fa-arrow-up-right-from-square' aria-hidden='true' />
         </a>
-      </section>
+      </div>
 
       <section>
         <div className='moli-info-row'>
           <h4>直方图</h4>
-          <div className='moli-info-modes' role='radiogroup' aria-label='直方图通道'>
+          <div className='moli-info-modes' role='group' aria-label='直方图通道'>
             {MODES.map(m => (
               <button
                 key={m.key}
                 type='button'
-                role='radio'
-                aria-checked={mode === m.key}
+                aria-pressed={mode === m.key}
+                aria-label={m.title}
                 title={m.title}
                 onClick={() => setMode(m.key)}>
                 {m.dot ? <i style={{ background: m.dot }} /> : m.label}
@@ -215,15 +228,19 @@ const InfoPanel = ({ photo, index, total, ratio, onOpen }) => {
             ))}
           </div>
         </div>
-        <div className='moli-info-hist'>
-          <canvas ref={canvasRef} />
-          {!hist && <span>分析中…</span>}
+        <div className='moli-info-histbox'>
+          <div className='moli-info-hist'>
+            <canvas ref={canvasRef} />
+            {!ready && <span>{hist === LOADING ? '分析中…' : '读不到这张照片'}</span>}
+          </div>
+          <div className='moli-info-gradient' />
         </div>
-        <div className='moli-info-gradient' />
-        {hist && (
+        {ready && (
           <>
-            <p className={`moli-info-clip ${hist.shadows > 0.05 ? 'is-warn' : ''}`}>暗部溢出 {pct(hist.shadows)}</p>
-            <p className={`moli-info-clip ${hist.highlights > 0.05 ? 'is-warn' : ''}`}>高光溢出 {pct(hist.highlights)}</p>
+            <p className='moli-info-clip'>
+              <span className={hist.shadows > 0.05 ? 'is-warn' : ''}>近黑像素 {pct(hist.shadows)}</span>
+              <span className={hist.highlights > 0.05 ? 'is-warn' : ''}>近白像素 {pct(hist.highlights)}</span>
+            </p>
             <dl className='moli-info-stats'>
               <dt>平均亮度</dt>
               <dd>{hist.mean.toFixed(1)}</dd>
@@ -236,7 +253,9 @@ const InfoPanel = ({ photo, index, total, ratio, onOpen }) => {
         )}
       </section>
 
-      {copied && <div className='moli-info-toast'>已复制 {copied}</div>}
+      <div className='moli-info-toast' role='status'>
+        {copied && <span>{copied}</span>}
+      </div>
     </div>
   )
 }
