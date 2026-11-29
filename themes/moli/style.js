@@ -241,11 +241,13 @@ const Style = () => {
 
       /* 装备页：左边分类，右边方形卡片墙；产品图是透明背景，完整放在卡片中间 */
       #theme-heo .moli-shelf {
+        --moli-shelf-muted: #636a76;
         display: grid;
         grid-template-columns: 12rem minmax(0, 1fr);
         gap: 3rem;
         padding-top: 1.5rem;
       }
+      .dark #theme-heo .moli-shelf { --moli-shelf-muted: #9ca3af; }
       #theme-heo .moli-shelf-side {
         position: sticky;
         top: 6rem;
@@ -261,8 +263,7 @@ const Style = () => {
       #theme-heo .moli-shelf-heading p {
         margin-top: 0.35rem;
         font-size: 0.875rem;
-        color: var(--heo-color-text-secondary);
-        opacity: 0.8;
+        color: var(--moli-shelf-muted);
       }
       #theme-heo .moli-shelf-options {
         display: grid;
@@ -272,17 +273,13 @@ const Style = () => {
       #theme-heo .moli-shelf-options button {
         padding: 0.25rem 0;
         font-size: 0.9375rem;
-        color: var(--heo-color-text-secondary);
-        opacity: 0.75;
+        color: var(--moli-shelf-muted);
         text-align: left;
-        transition: color 0.2s, opacity 0.2s;
+        transition: color 0.2s;
       }
-      #theme-heo .moli-shelf-options button:hover { opacity: 1; }
-      #theme-heo .moli-shelf-options button[aria-pressed='true'] {
-        color: var(--heo-color-text);
-        font-weight: 600;
-        opacity: 1;
-      }
+      #theme-heo .moli-shelf-options button:hover,
+      #theme-heo .moli-shelf-options button[aria-pressed='true'] { color: var(--heo-color-text); }
+      #theme-heo .moli-shelf-options button[aria-pressed='true'] { font-weight: 600; }
       #theme-heo .moli-shelf-options button:focus-visible,
       #theme-heo .moli-shelf-close:focus-visible {
         outline: 2px solid var(--heo-color-primary);
@@ -295,8 +292,7 @@ const Style = () => {
       #theme-heo .moli-shelf-sort { display: grid; gap: 0.5rem; }
       #theme-heo .moli-shelf-label {
         font-size: 0.8125rem;
-        color: var(--heo-color-text-secondary);
-        opacity: 0.6;
+        color: var(--moli-shelf-muted);
       }
 
       #theme-heo .moli-shelf-grid {
@@ -317,21 +313,21 @@ const Style = () => {
         display: block;
         aspect-ratio: 1 / 1;
         margin-bottom: 0.875rem;
-        border-radius: 1.25rem;
+        border-radius: 1rem;
         background: var(--heo-color-card);
-        box-shadow: 0 0 0 1px rgba(44, 45, 48, 0.04), 0 6px 16px -8px rgba(44, 45, 48, 0.12);
+        box-shadow: 0 0 0 1px rgba(44, 45, 48, 0.06), 0 4px 12px -8px rgba(44, 45, 48, 0.12);
         transition: box-shadow 0.3s, transform 0.3s;
       }
       .dark #theme-heo .moli-shelf-tile {
-        background: var(--heo-color-card-dark);
-        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+        background: #232327;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07);
       }
       #theme-heo .moli-shelf-tile img {
         position: absolute;
         inset: 0;
         margin: auto;
-        width: 72%;
-        height: 72%;
+        width: 78%;
+        height: 68%;
         object-fit: contain;
         filter: drop-shadow(0 10px 12px rgba(30, 35, 60, 0.12));
         transition: transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
@@ -346,7 +342,7 @@ const Style = () => {
       @media (hover: hover) {
         #theme-heo .moli-shelf-card:hover .moli-shelf-tile {
           transform: translateY(-3px);
-          box-shadow: 0 0 0 1px rgba(44, 45, 48, 0.04), 0 18px 32px -16px rgba(44, 45, 48, 0.25);
+          box-shadow: 0 0 0 1px rgba(44, 45, 48, 0.06), 0 16px 28px -16px rgba(44, 45, 48, 0.25);
         }
         .dark #theme-heo .moli-shelf-card:hover .moli-shelf-tile {
           box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 16px 28px -16px rgba(0, 0, 0, 0.6);
@@ -362,7 +358,7 @@ const Style = () => {
       }
       #theme-heo .moli-shelf-brand {
         font-size: 0.875rem;
-        font-weight: 600;
+        font-weight: 500;
         line-height: 1.5;
       }
       #theme-heo .moli-shelf-line {
@@ -371,16 +367,16 @@ const Style = () => {
         justify-content: space-between;
         gap: 0.75rem;
         min-width: 0;
-        font-size: 0.8125rem;
+        font-size: 0.875rem;
         line-height: 1.5;
-        color: var(--heo-color-text-secondary);
-        opacity: 0.8;
+        color: var(--moli-shelf-muted);
       }
       #theme-heo .moli-shelf-name {
         min-width: 0;
         overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
       }
       #theme-heo .moli-shelf-price {
         flex: none;
@@ -388,7 +384,8 @@ const Style = () => {
       }
       #theme-heo .moli-shelf-enter { animation: moli-fade-in 0.2s ease-out both; }
 
-      @media (min-width: 1280px) {
+      /* 每张卡至少 250 像素宽才排 4 列，和参考站的卡片大小相当 */
+      @media (min-width: 1336px) {
         #theme-heo .moli-shelf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       }
       @media (max-width: 1023px) {
@@ -396,8 +393,8 @@ const Style = () => {
         #theme-heo .moli-shelf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
       @media (max-width: 767px) {
-        #theme-heo .moli-shelf { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding-top: 0.5rem; }
-        #theme-heo .moli-shelf-side { position: static; gap: 1rem; }
+        #theme-heo .moli-shelf { grid-template-columns: minmax(0, 1fr); gap: 1rem; padding-top: 0.5rem; }
+        #theme-heo .moli-shelf-side { position: static; gap: 0.5rem; }
         #theme-heo .moli-shelf-heading { display: flex; align-items: baseline; gap: 0.75rem; }
         #theme-heo .moli-shelf-heading p { margin-top: 0; }
         #theme-heo .moli-shelf-options {
@@ -409,10 +406,29 @@ const Style = () => {
           padding-inline: 1.25rem;
         }
         #theme-heo .moli-shelf-options::-webkit-scrollbar { display: none; }
-        #theme-heo .moli-shelf-options button { flex: none; white-space: nowrap; }
+        #theme-heo .moli-shelf-options button { flex: none; padding: 0.625rem 0; white-space: nowrap; }
         #theme-heo .moli-shelf-sort { display: none; }
         #theme-heo .moli-shelf-grid { gap: 1.5rem 0.75rem; }
-        #theme-heo .moli-shelf-tile { border-radius: 1rem; margin-bottom: 0.625rem; }
+        #theme-heo .moli-shelf-tile { border-radius: 0.875rem; margin-bottom: 0.625rem; }
+        /* 手机上卡片窄，名称和价格分两行，名称最多两行 */
+        #theme-heo .moli-shelf-line { display: grid; gap: 0.125rem; }
+      }
+
+      /* 装备页底部的说明文字：一行淡色小字，不再套大卡片 */
+      #theme-heo #moli-equipment .moli-notes {
+        margin-top: 3rem;
+        padding: 1.25rem 0 0;
+        border: 0;
+        border-top: 1px solid rgba(125, 130, 150, 0.18);
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+        color: var(--moli-shelf-muted);
+      }
+      #theme-heo #moli-equipment .moli-notes .notion,
+      #theme-heo #moli-equipment .moli-notes .notion-text {
+        font-size: 0.875rem;
+        color: inherit;
       }
 
       /* 装备详情弹窗：原生 dialog 撑满屏幕，里面放遮罩和面板 */
@@ -474,8 +490,8 @@ const Style = () => {
         position: absolute;
         inset: 0;
         margin: auto;
-        width: 74%;
-        height: 74%;
+        width: 78%;
+        height: 70%;
         object-fit: contain;
         filter: drop-shadow(0 16px 18px rgba(30, 35, 60, 0.16));
       }
@@ -497,9 +513,7 @@ const Style = () => {
         font-size: 1.125rem;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
-        color: var(--heo-color-primary);
       }
-      .dark #theme-heo .moli-shelf-panel-price { color: var(--heo-color-accent); }
       #theme-heo .moli-shelf-panel-body h2 {
         font-size: 1.75rem;
         font-weight: 800;
@@ -514,13 +528,10 @@ const Style = () => {
         padding: 0.25rem 0.7rem;
         border-radius: 999px;
         font-size: 0.8125rem;
-        background: color-mix(in srgb, var(--heo-color-primary) 10%, transparent);
-        color: var(--heo-color-primary);
+        background: var(--heo-color-card-muted);
+        color: var(--heo-color-text-secondary);
       }
-      .dark #theme-heo .moli-shelf-chips li {
-        background: color-mix(in srgb, var(--heo-color-accent) 16%, transparent);
-        color: var(--heo-color-accent);
-      }
+      .dark #theme-heo .moli-shelf-chips li { background: #2c2c2e; }
       #theme-heo .moli-shelf-desc {
         font-size: 0.9375rem;
         line-height: 1.85;
@@ -535,14 +546,20 @@ const Style = () => {
         width: 2.25rem;
         height: 2.25rem;
         border-radius: 999px;
+        background: rgba(44, 45, 48, 0.05);
         color: var(--heo-color-text-secondary);
         transition: background-color 0.2s;
       }
-      #theme-heo .moli-shelf-close:hover { background: var(--heo-color-card-muted); }
-      .dark #theme-heo .moli-shelf-close:hover { background: #2c2c2e; }
+      .dark #theme-heo .moli-shelf-close { background: rgba(255, 255, 255, 0.08); }
+      #theme-heo .moli-shelf-close:hover { background: rgba(44, 45, 48, 0.1); }
+      .dark #theme-heo .moli-shelf-close:hover { background: rgba(255, 255, 255, 0.14); }
       @keyframes moli-shelf-pop {
         from { opacity: 0.4; transform: translateY(14px) scale(0.98); }
         to { opacity: 1; transform: none; }
+      }
+      @keyframes moli-shelf-sheet {
+        from { transform: translateY(100%); }
+        to { transform: none; }
       }
       @keyframes moli-fade-in { from { opacity: 0; } to { opacity: 1; } }
       @media (max-width: 640px) {
@@ -551,14 +568,17 @@ const Style = () => {
           width: 100%;
           max-height: 92%;
           border-radius: 1.5rem 1.5rem 0 0;
+          animation-name: moli-shelf-sheet;
+          animation-duration: 0.32s;
         }
         #theme-heo .moli-shelf-panel-scroll {
           grid-template-columns: minmax(0, 1fr);
           padding-bottom: env(safe-area-inset-bottom, 0px);
         }
-        #theme-heo .moli-shelf-panel-media { aspect-ratio: 4 / 3; }
+        #theme-heo .moli-shelf-panel-media { aspect-ratio: auto; height: clamp(11rem, 32dvh, 15rem); }
         #theme-heo .moli-shelf-panel-body { padding: 1.5rem 1.25rem 2rem; }
         #theme-heo .moli-shelf-panel-body h2 { font-size: 1.5rem; }
+        #theme-heo .moli-shelf-close { width: 2.75rem; height: 2.75rem; }
       }
       @media (prefers-reduced-motion: reduce) {
         #theme-heo .moli-shelf-enter,
