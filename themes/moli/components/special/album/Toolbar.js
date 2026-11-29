@@ -8,22 +8,61 @@ export const SORTS = [
   { key: 'old', name: '日期从旧到新' },
   { key: 'shuffle', name: '随机打乱' }
 ]
-export const SIZE = { min: 120, max: 380, step: 10 }
+export const SIZE = { min: 100, max: 380, step: 10 }
 export const GAP = { min: 0, max: 20, step: 1 }
 
 /**
  * 相册工具条（参考 Sooty）：左边一个胶囊是数量和搜索；右边一个胶囊是颜色、相册、排序、布局四个图标，
  * 点开各自的小面板；最右边单独一个按钮开关信息面板。
  */
+const LAYOUTS = [
+  { key: 'masonry', icon: 'fas fa-bars-staggered', name: '瀑布流' },
+  { key: 'grid', icon: 'fas fa-table-cells', name: '方格' }
+]
+
+const clamp = (value, { min, max }) => Math.max(min, Math.min(max, value))
+
+/** 滑块两头的减号、加号：点一下挪一格 */
+const Stepper = ({ label, range, value, onChange }) => (
+  <div className='moli-pop-slider'>
+    <span id={`moli-slider-${label}`}>{label}</span>
+    <button
+      type='button'
+      aria-label={`${label}减小`}
+      disabled={value <= range.min}
+      onClick={() => onChange(clamp(value - range.step * 2, range))}>
+      <i className='fas fa-minus' />
+    </button>
+    <input
+      type='range'
+      min={range.min}
+      max={range.max}
+      step={range.step}
+      value={value}
+      aria-labelledby={`moli-slider-${label}`}
+      onChange={e => onChange(Number(e.target.value))}
+    />
+    <button
+      type='button'
+      aria-label={`${label}增大`}
+      disabled={value >= range.max}
+      onClick={() => onChange(clamp(value + range.step * 2, range))}>
+      <i className='fas fa-plus' />
+    </button>
+  </div>
+)
+
 const Toolbar = props => {
   const {
     total,
+    shown,
     albums,
     albumId,
     onAlbum,
     query,
     onQuery,
     colorCounts,
+    colorProgress,
     color,
     onColor,
     onOpenColors,
@@ -38,14 +77,23 @@ const Toolbar = props => {
     panel,
     onPanel
   } = props
-  const [open, setOpen] = useState(null)
+  const [open, setOpen] = useState(/** @type {string | null} */ (null))
   const barRef = useRef(null)
   const album = albums.find(a => a.id === albumId)
+  const base = album ? album.photos.length : total
 
+  // 小面板打开后焦点放到选中项（没有就第一项）；Esc 关掉并把焦点还给按钮
   useEffect(() => {
     if (!open) return
-    const onDown = e => !barRef.current?.contains(e.target) && setOpen(null)
-    const onKey = e => e.key === 'Escape' && setOpen(null)
+    const bar = barRef.current
+    const pop = bar?.querySelector('.moli-pop')
+    ;(pop?.querySelector('[aria-pressed="true"]') || pop?.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true })
+    const onDown = e => !bar?.contains(e.target) && setOpen(null)
+    const onKey = e => {
+      if (e.key !== 'Escape') return
+      setOpen(null)
+      bar?.querySelector(`[data-tool="${open}"]`)?.focus()
+    }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
     return () => {
@@ -54,10 +102,16 @@ const Toolbar = props => {
     }
   }, [open])
 
+  const close = key => {
+    setOpen(null)
+    barRef.current?.querySelector(`[data-tool="${key}"]`)?.focus({ preventScroll: true })
+  }
+
   const tool = (key, icon, title, active, body) => (
     <div className='moli-tool'>
       <button
         type='button'
+        data-tool={key}
         className={`moli-tool-btn ${open === key ? 'is-open' : ''} ${active ? 'is-active' : ''}`}
         title={title}
         aria-label={title}
@@ -75,9 +129,9 @@ const Toolbar = props => {
   return (
     <div className='moli-toolbar' ref={barRef}>
       <div className='moli-tool-pill is-search'>
-        <span className='moli-tool-count'>
+        <span className='moli-tool-count' aria-live='polite'>
           <b>{album ? album.name : '全部'}</b>
-          {album ? album.photos.length : total}
+          {shown === base ? base : `${shown} / ${base}`}
         </span>
         <span className='moli-tool-divider' />
         <i className='fas fa-magnifying-glass' aria-hidden='true' />
@@ -103,23 +157,31 @@ const Toolbar = props => {
           !!color,
           <>
             <div className='moli-pop-title'>颜色</div>
-            {colorCounts ? (
-              <div className='moli-pop-colors'>
-                {COLOR_FAMILIES.map(f => (
+            <div className='moli-pop-colors'>
+              {COLOR_FAMILIES.map(f => {
+                const count = colorCounts[f.key] || 0
+                return (
                   <button
                     key={f.key}
                     type='button'
-                    disabled={!colorCounts[f.key]}
+                    disabled={!count && color !== f.key && colorProgress.done}
                     aria-pressed={color === f.key}
-                    title={`${f.name}（${colorCounts[f.key] || 0} 张）`}
+                    aria-label={`${f.name}，${count} 张`}
                     onClick={() => onColor(color === f.key ? null : f.key)}>
                     <i style={{ background: f.bg }} />
                     <span>{f.name}</span>
+                    <em>{count}</em>
                   </button>
-                ))}
-              </div>
-            ) : (
-              <p className='moli-pop-note'>正在分析照片的颜色…</p>
+                )
+              })}
+            </div>
+            {!colorProgress.done && (
+              <p className='moli-pop-note' aria-live='polite'>
+                正在分析颜色 {colorProgress.analyzed} / {colorProgress.total} 张…
+              </p>
+            )}
+            {colorProgress.done && colorProgress.failed > 0 && (
+              <p className='moli-pop-note'>{colorProgress.failed} 张照片读不到颜色，下次打开时重试</p>
             )}
           </>
         )}
@@ -140,7 +202,7 @@ const Toolbar = props => {
                     aria-pressed={a.id === albumId}
                     onClick={() => {
                       onAlbum(a.id)
-                      setOpen(null)
+                      close('album')
                     }}>
                     <i className={a.id ? 'fas fa-folder' : 'fas fa-images'} />
                     <span>{a.name}</span>
@@ -160,8 +222,16 @@ const Toolbar = props => {
             <div className='moli-pop-title'>排序</div>
             <div className='moli-pop-list'>
               {SORTS.map(s => (
-                <button key={s.key} type='button' aria-pressed={sort === s.key} onClick={() => onSort(s.key)}>
-                  <span>{s.name}</span>
+                <button
+                  key={s.key}
+                  type='button'
+                  aria-pressed={sort === s.key}
+                  onClick={() => {
+                    onSort(s.key)
+                    // 随机打乱时面板留着，可以连着再打乱几次
+                    if (s.key !== 'shuffle') close('sort')
+                  }}>
+                  <span>{s.key === 'shuffle' && sort === 'shuffle' ? '再打乱一次' : s.name}</span>
                   {sort === s.key && <i className='fas fa-check' />}
                 </button>
               ))}
@@ -170,33 +240,20 @@ const Toolbar = props => {
         )}
         {tool(
           'layout',
-          'fas fa-table-cells-large',
-          '布局',
+          'fas fa-sliders',
+          '布局和大小',
           false,
           <>
-            <div className='moli-pop-segment' role='radiogroup' aria-label='布局'>
-              {[
-                ['masonry', 'fas fa-bars-staggered', '瀑布流'],
-                ['grid', 'fas fa-table-cells', '方格']
-              ].map(([key, icon, name]) => (
-                <button key={key} type='button' role='radio' aria-checked={layout === key} onClick={() => onLayout(key)}>
-                  <i className={icon} />
-                  {name}
+            <div className='moli-pop-segment' role='group' aria-label='布局'>
+              {LAYOUTS.map(l => (
+                <button key={l.key} type='button' aria-pressed={layout === l.key} onClick={() => onLayout(l.key)}>
+                  <i className={l.icon} aria-hidden='true' />
+                  {l.name}
                 </button>
               ))}
             </div>
-            <label className='moli-pop-slider'>
-              <span>大小</span>
-              <i className='fas fa-minus' aria-hidden='true' />
-              <input type='range' min={SIZE.min} max={SIZE.max} step={SIZE.step} value={size} onChange={e => onSize(Number(e.target.value))} />
-              <i className='fas fa-plus' aria-hidden='true' />
-            </label>
-            <label className='moli-pop-slider'>
-              <span>间距</span>
-              <i className='fas fa-minus' aria-hidden='true' />
-              <input type='range' min={GAP.min} max={GAP.max} step={GAP.step} value={gap} onChange={e => onGap(Number(e.target.value))} />
-              <i className='fas fa-plus' aria-hidden='true' />
-            </label>
+            <Stepper label='大小' range={SIZE} value={size} onChange={onSize} />
+            <Stepper label='间距' range={GAP} value={gap} onChange={onGap} />
           </>
         )}
       </div>
@@ -204,11 +261,12 @@ const Toolbar = props => {
       <button
         type='button'
         className={`moli-tool-panel ${panel ? 'is-active' : ''}`}
-        title={panel ? '收起信息面板' : '打开信息面板'}
-        aria-label={panel ? '收起信息面板' : '打开信息面板'}
+        data-tool='panel'
+        title={panel ? '收起照片信息' : '照片信息：颜色、直方图'}
+        aria-label='照片信息'
         aria-pressed={panel}
         onClick={onPanel}>
-        <i className='fas fa-table-columns' />
+        <i className='fas fa-circle-info' />
       </button>
     </div>
   )
