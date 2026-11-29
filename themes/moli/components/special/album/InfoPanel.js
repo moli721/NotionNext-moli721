@@ -10,16 +10,44 @@ const MODES = [
   { key: 'g', label: '', title: '绿', dot: '#30c27a' },
   { key: 'b', label: '', title: '蓝', dot: '#4c7dff' }
 ]
+// 深色底用「叠亮」画法（重叠处变亮），浅色底用「正片叠底」（重叠处变深），两种底色上都看得清
 const SERIES = {
-  rgb: [
-    ['r', 'rgba(255, 70, 70, 0.75)'],
-    ['g', 'rgba(48, 210, 120, 0.7)'],
-    ['b', 'rgba(70, 125, 255, 0.75)']
-  ],
-  l: [['l', 'rgba(210, 210, 215, 0.85)']],
-  r: [['r', 'rgba(255, 70, 70, 0.85)']],
-  g: [['g', 'rgba(48, 210, 120, 0.85)']],
-  b: [['b', 'rgba(70, 125, 255, 0.85)']]
+  dark: {
+    rgb: [
+      ['r', 'rgba(255, 70, 70, 0.75)'],
+      ['g', 'rgba(48, 210, 120, 0.7)'],
+      ['b', 'rgba(70, 125, 255, 0.75)']
+    ],
+    l: [['l', 'rgba(210, 210, 215, 0.85)']],
+    r: [['r', 'rgba(255, 70, 70, 0.85)']],
+    g: [['g', 'rgba(48, 210, 120, 0.85)']],
+    b: [['b', 'rgba(70, 125, 255, 0.85)']]
+  },
+  light: {
+    rgb: [
+      ['r', 'rgba(235, 60, 60, 0.55)'],
+      ['g', 'rgba(30, 175, 95, 0.55)'],
+      ['b', 'rgba(55, 105, 240, 0.55)']
+    ],
+    l: [['l', 'rgba(80, 80, 92, 0.55)']],
+    r: [['r', 'rgba(235, 60, 60, 0.7)']],
+    g: [['g', 'rgba(30, 175, 95, 0.7)']],
+    b: [['b', 'rgba(55, 105, 240, 0.7)']]
+  }
+}
+
+// 网站当前是不是黑夜模式（html 上有 dark 类），切换时跟着变
+const useDark = () => {
+  const [dark, setDark] = useState(false)
+  useEffect(() => {
+    const html = document.documentElement
+    const read = () => setDark(html.classList.contains('dark'))
+    read()
+    const observer = new MutationObserver(read)
+    observer.observe(html, { attributes: true, attributeFilter: ['class'] })
+    return () => observer.disconnect()
+  }, [])
+  return dark
 }
 
 const ratioText = ratio => {
@@ -42,6 +70,7 @@ const InfoPanel = ({ photo, index, total, ratio, onOpen }) => {
   const [mode, setMode] = useState('rgb')
   const [copied, setCopied] = useState('')
   const canvasRef = useRef(null)
+  const dark = useDark()
 
   useEffect(() => {
     if (!photo) return
@@ -66,17 +95,17 @@ const InfoPanel = ({ photo, index, total, ratio, onOpen }) => {
     const ctx = canvas.getContext('2d')
     ctx.scale(dpr, dpr)
     ctx.clearRect(0, 0, W, H)
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)'
+    ctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.07)'
     for (let i = 1; i < 4; i++) {
       ctx.beginPath()
       ctx.moveTo((W * i) / 4, 0)
       ctx.lineTo((W * i) / 4, H)
       ctx.stroke()
     }
-    const series = SERIES[mode]
+    const series = SERIES[dark ? 'dark' : 'light'][mode]
     // 两端常有大量纯黑纯白，缩放时不算它们，免得中间压扁
     const max = Math.max(1, ...series.flatMap(([k]) => hist[k].slice(2, 254)))
-    ctx.globalCompositeOperation = mode === 'rgb' ? 'lighter' : 'source-over'
+    ctx.globalCompositeOperation = mode !== 'rgb' ? 'source-over' : dark ? 'lighter' : 'multiply'
     series.forEach(([k, color]) => {
       ctx.beginPath()
       ctx.moveTo(0, H)
@@ -86,7 +115,7 @@ const InfoPanel = ({ photo, index, total, ratio, onOpen }) => {
       ctx.fillStyle = color
       ctx.fill()
     })
-  }, [hist, mode])
+  }, [hist, mode, dark])
 
   const copy = hex => {
     navigator.clipboard?.writeText(hex).catch(() => {})
