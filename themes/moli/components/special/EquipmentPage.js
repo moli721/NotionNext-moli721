@@ -2,7 +2,7 @@ import LazyImage from '@/components/LazyImage'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { getPageCollection, groupRows } from '../../lib/notionCollection'
-import { EmptyState, PageNotes } from './Shared'
+import { EmptyState, PageNotes, thumbOf } from './Shared'
 
 const ALL = '全部'
 const SORTS = [
@@ -10,6 +10,8 @@ const SORTS = [
   { key: 'asc', label: '价格从低到高' },
   { key: 'desc', label: '价格从高到低' }
 ]
+// 卡片里的产品图最宽显示二百多像素，取 600 宽的图，高清屏也够用
+const CARD_IMAGE_WIDTH = 600
 
 const priceOf = row =>
   typeof row.props['价格'] === 'number' ? row.props['价格'] : null
@@ -51,37 +53,34 @@ const EquipmentPage = ({ post }) => {
   const hasPrice = rows.some(r => priceOf(r) !== null)
   const [category, setCategory] = useState(ALL)
   const [sort, setSort] = useState('default')
-  const [animate, setAnimate] = useState(false)
   const [opened, setOpened] = useState(null)
   const close = useCallback(() => setOpened(null), [])
+  // 首屏的卡片直接显示；之后换分类新出现的卡片淡入，留在原处的卡片不重新加载
+  const settled = useRef(false)
+  useEffect(() => {
+    settled.current = true
+  }, [])
 
   const inCategory =
     category === ALL ? rows : groups.find(g => g.name === category)?.rows || []
   const shown = sortRows(inCategory, sort)
   const tabs = [ALL].concat(groups.map(g => g.name))
 
-  const choose = (setter, current) => value => {
-    if (value === current) return
-    setAnimate(true)
-    setter(value)
-  }
-
   return (
     <div id='moli-equipment' className='moli-shelf'>
       <aside className='moli-shelf-side'>
         <div className='moli-shelf-heading'>
           <h1>{post?.title}</h1>
-          <p>共 {rows.length} 件</p>
+          <p aria-live='polite'>共 {shown.length} 件</p>
         </div>
         {groups.length > 0 && (
-          <div className='moli-shelf-options' role='tablist' aria-label='分类'>
+          <div className='moli-shelf-options' role='group' aria-label='分类'>
             {tabs.map(name => (
               <button
                 key={name}
                 type='button'
-                role='tab'
-                aria-selected={name === category}
-                onClick={() => choose(setCategory, category)(name)}>
+                aria-pressed={name === category}
+                onClick={() => setCategory(name)}>
                 {name}
               </button>
             ))}
@@ -89,15 +88,19 @@ const EquipmentPage = ({ post }) => {
         )}
         {hasPrice && (
           <div className='moli-shelf-sort'>
-            <div className='moli-shelf-label'>排序</div>
-            <div className='moli-shelf-options' role='radiogroup' aria-label='排序'>
+            <div className='moli-shelf-label' id='moli-shelf-sort-label'>
+              排序
+            </div>
+            <div
+              className='moli-shelf-options'
+              role='group'
+              aria-labelledby='moli-shelf-sort-label'>
               {SORTS.map(s => (
                 <button
                   key={s.key}
                   type='button'
-                  role='radio'
-                  aria-checked={s.key === sort}
-                  onClick={() => choose(setSort, sort)(s.key)}>
+                  aria-pressed={s.key === sort}
+                  onClick={() => setSort(s.key)}>
                   {s.label}
                 </button>
               ))}
@@ -110,14 +113,11 @@ const EquipmentPage = ({ post }) => {
         {rows.length === 0 ? (
           <EmptyState text='还没有添加装备' />
         ) : (
-          <ul key={`${category}-${sort}`} className='moli-shelf-grid'>
-            {shown.map((row, i) => (
-              <li
-                key={row.id}
-                className={animate ? 'moli-shelf-enter' : ''}
-                style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
+          <ul className='moli-shelf-grid'>
+            {shown.map(row => (
+              <ShelfItem key={row.id} settled={settled}>
                 <EquipmentCard row={row} onOpen={setOpened} />
-              </li>
+              </ShelfItem>
             ))}
           </ul>
         )}
@@ -129,24 +129,32 @@ const EquipmentPage = ({ post }) => {
   )
 }
 
+const ShelfItem = ({ settled, children }) => {
+  const [enter] = useState(() => settled.current)
+  return <li className={enter ? 'moli-shelf-enter' : undefined}>{children}</li>
+}
+
 const EquipmentCard = ({ row, onOpen }) => {
   const brand = row.props['品牌']
   const price = priceOf(row)
-  const name = nameOf(row)
   return (
     <button
       type='button'
       className='moli-shelf-card'
       aria-haspopup='dialog'
       onClick={() => onOpen(row)}>
-      <span className='moli-shelf-tile'>
-        {row.cover && <LazyImage src={row.cover} alt={row.title} />}
+      <span className='moli-shelf-tile' aria-hidden='true'>
+        {row.cover && (
+          <LazyImage
+            src={thumbOf(row.cover, CARD_IMAGE_WIDTH)}
+            width={CARD_IMAGE_WIDTH}
+            alt={row.title}
+          />
+        )}
       </span>
       {brand && <span className='moli-shelf-brand'>{brand}</span>}
       <span className='moli-shelf-line'>
-        <span className='moli-shelf-name' title={name}>
-          {name}
-        </span>
+        <span className='moli-shelf-name'>{nameOf(row)}</span>
         {price !== null && (
           <span className='moli-shelf-price'>{formatPrice(price)}</span>
         )}
@@ -157,9 +165,10 @@ const EquipmentCard = ({ row, onOpen }) => {
 
 /**
  * 详情弹窗：大图、价格、规格、简介，有链接时显示「详情」按钮
- * 挂在 #theme-heo 下面，避开页面里带动画的容器，主题的深色样式照样生效
+ * 用原生 dialog 打开，键盘焦点留在弹窗里；挂在 #theme-heo 下面，主题的深色样式照样生效
  */
 const EquipmentDetail = ({ row, onClose }) => {
+  const dialogRef = useRef(null)
   const closeRef = useRef(null)
   const [root, setRoot] = useState(null)
   const { 规格: spec, 简介: desc, 品牌: brand, 链接: link } = row.props
@@ -174,58 +183,64 @@ const EquipmentDetail = ({ row, onClose }) => {
   }, [])
 
   useEffect(() => {
-    if (!root) return
+    const dialog = dialogRef.current
+    if (!dialog) return
     const last = document.activeElement
+    if (!dialog.open) dialog.showModal()
     closeRef.current?.focus()
-    const onKey = e => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
+    // 锁住背后的页面；滚动条常驻的电脑上给滚动条留着位置，页面不会左右跳
     const html = document.documentElement
-    const overflow = html.style.overflow
+    const { overflow, scrollbarGutter } = html.style
+    if (window.innerWidth > html.clientWidth) html.style.scrollbarGutter = 'stable'
     html.style.overflow = 'hidden'
     return () => {
-      document.removeEventListener('keydown', onKey)
       html.style.overflow = overflow
+      html.style.scrollbarGutter = scrollbarGutter
       last?.focus?.()
     }
-  }, [root, onClose])
+  }, [root])
 
   if (!root) return null
   return createPortal(
-    <div className='moli-shelf-dialog'>
+    <dialog
+      ref={dialogRef}
+      className='moli-shelf-dialog'
+      aria-labelledby='moli-shelf-title'
+      onCancel={e => {
+        e.preventDefault()
+        onClose()
+      }}
+      onClose={onClose}>
       <div className='moli-shelf-scrim' onClick={onClose} />
-      <div
-        className='moli-shelf-panel'
-        role='dialog'
-        aria-modal='true'
-        aria-labelledby='moli-shelf-title'>
-        <div className='moli-shelf-panel-media'>
-          {row.cover && <LazyImage src={row.cover} alt={row.title} priority />}
-        </div>
-        <div className='moli-shelf-panel-body'>
-          {brand && <div className='moli-shelf-panel-brand'>{brand}</div>}
-          <h2 id='moli-shelf-title'>{nameOf(row)}</h2>
-          {price !== null && (
-            <div className='moli-shelf-panel-price'>{formatPrice(price)}</div>
-          )}
-          {specs.length > 0 && (
-            <ul className='moli-shelf-chips'>
-              {specs.map(s => (
-                <li key={s}>{s}</li>
-              ))}
-            </ul>
-          )}
-          {desc && <p className='moli-shelf-desc'>{desc}</p>}
-          {link && (
-            <a
-              href={link}
-              target='_blank'
-              rel='noopener noreferrer'
-              className='moli-pill-button self-start'>
-              详情
-            </a>
-          )}
+      <div className='moli-shelf-panel'>
+        <div className='moli-shelf-panel-scroll'>
+          <div className='moli-shelf-panel-media'>
+            {row.cover && <LazyImage src={row.cover} alt={row.title} priority />}
+          </div>
+          <div className='moli-shelf-panel-body'>
+            {brand && <div className='moli-shelf-panel-brand'>{brand}</div>}
+            <h2 id='moli-shelf-title'>{nameOf(row)}</h2>
+            {price !== null && (
+              <div className='moli-shelf-panel-price'>{formatPrice(price)}</div>
+            )}
+            {specs.length > 0 && (
+              <ul className='moli-shelf-chips'>
+                {specs.map(s => (
+                  <li key={s}>{s}</li>
+                ))}
+              </ul>
+            )}
+            {desc && <p className='moli-shelf-desc'>{desc}</p>}
+            {link && (
+              <a
+                href={link}
+                target='_blank'
+                rel='noopener noreferrer'
+                className='moli-pill-button self-start'>
+                详情
+              </a>
+            )}
+          </div>
         </div>
         <button
           ref={closeRef}
@@ -236,7 +251,7 @@ const EquipmentDetail = ({ row, onClose }) => {
           <i className='fas fa-times' />
         </button>
       </div>
-    </div>,
+    </dialog>,
     root
   )
 }

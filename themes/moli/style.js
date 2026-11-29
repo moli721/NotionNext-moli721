@@ -223,7 +223,7 @@ const Style = () => {
         background: var(--heo-color-primary);
         color: #fff;
       }
-      .dark #theme-heo .moli-pill-button:hover { background: var(--heo-color-accent); }
+      .dark #theme-heo .moli-pill-button:hover { background: var(--heo-color-accent); color: #1c1917; }
 
       #theme-heo .moli-divider {
         border-top: 1px dashed #e3e8f7;
@@ -278,12 +278,20 @@ const Style = () => {
         transition: color 0.2s, opacity 0.2s;
       }
       #theme-heo .moli-shelf-options button:hover { opacity: 1; }
-      #theme-heo .moli-shelf-options button[aria-selected='true'],
-      #theme-heo .moli-shelf-options button[aria-checked='true'] {
+      #theme-heo .moli-shelf-options button[aria-pressed='true'] {
         color: var(--heo-color-text);
         font-weight: 600;
         opacity: 1;
       }
+      #theme-heo .moli-shelf-options button:focus-visible,
+      #theme-heo .moli-shelf-close:focus-visible {
+        outline: 2px solid var(--heo-color-primary);
+        outline-offset: 3px;
+        border-radius: 0.375rem;
+      }
+      .dark #theme-heo .moli-shelf-options button:focus-visible,
+      .dark #theme-heo .moli-shelf-close:focus-visible { outline-color: var(--heo-color-accent); }
+      #theme-heo .moli-shelf-close:focus-visible { border-radius: 999px; }
       #theme-heo .moli-shelf-sort { display: grid; gap: 0.5rem; }
       #theme-heo .moli-shelf-label {
         font-size: 0.8125rem;
@@ -303,6 +311,7 @@ const Style = () => {
         text-align: left;
         cursor: pointer;
       }
+      #theme-heo .moli-shelf-card:focus-visible { outline: none; }
       #theme-heo .moli-shelf-tile {
         position: relative;
         display: block;
@@ -328,11 +337,29 @@ const Style = () => {
         transition: transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
       }
       .dark #theme-heo .moli-shelf-tile img { filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45)); }
-      #theme-heo .moli-shelf-card:hover .moli-shelf-tile {
-        transform: translateY(-3px);
-        box-shadow: 0 0 0 1px rgba(44, 45, 48, 0.04), 0 18px 32px -16px rgba(44, 45, 48, 0.25);
+      /* 图片还没加载完时不显示全站通用的灰色占位块，卡片本身就是占位 */
+      #theme-heo .moli-shelf-tile img.lazy-image-placeholder {
+        background: none;
+        animation: none;
+        filter: none;
       }
-      #theme-heo .moli-shelf-card:hover .moli-shelf-tile img { transform: scale(1.04); }
+      @media (hover: hover) {
+        #theme-heo .moli-shelf-card:hover .moli-shelf-tile {
+          transform: translateY(-3px);
+          box-shadow: 0 0 0 1px rgba(44, 45, 48, 0.04), 0 18px 32px -16px rgba(44, 45, 48, 0.25);
+        }
+        .dark #theme-heo .moli-shelf-card:hover .moli-shelf-tile {
+          box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 16px 28px -16px rgba(0, 0, 0, 0.6);
+        }
+        #theme-heo .moli-shelf-card:hover .moli-shelf-tile img { transform: scale(1.04); }
+      }
+      /* 键盘选中的卡片：圆角描边画在卡片上，放在悬停样式后面，悬停时也看得到 */
+      #theme-heo .moli-shelf-card:focus-visible .moli-shelf-tile {
+        box-shadow: 0 0 0 2px var(--heo-color-primary);
+      }
+      .dark #theme-heo .moli-shelf-card:focus-visible .moli-shelf-tile {
+        box-shadow: 0 0 0 2px var(--heo-color-accent);
+      }
       #theme-heo .moli-shelf-brand {
         font-size: 0.875rem;
         font-weight: 600;
@@ -359,11 +386,7 @@ const Style = () => {
         flex: none;
         font-variant-numeric: tabular-nums;
       }
-      #theme-heo .moli-shelf-enter { animation: moli-shelf-in 0.4s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
-      @keyframes moli-shelf-in {
-        from { opacity: 0.2; transform: translateY(10px); }
-        to { opacity: 1; transform: none; }
-      }
+      #theme-heo .moli-shelf-enter { animation: moli-fade-in 0.2s ease-out both; }
 
       @media (min-width: 1280px) {
         #theme-heo .moli-shelf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -392,15 +415,26 @@ const Style = () => {
         #theme-heo .moli-shelf-tile { border-radius: 1rem; margin-bottom: 0.625rem; }
       }
 
-      /* 装备详情弹窗 */
+      /* 装备详情弹窗：原生 dialog 撑满屏幕，里面放遮罩和面板 */
       #theme-heo .moli-shelf-dialog {
         position: fixed;
         inset: 0;
-        z-index: 100;
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        padding: 1rem;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        overflow: hidden;
+      }
+      #theme-heo .moli-shelf-dialog[open] {
         display: grid;
         place-items: center;
-        padding: 1rem;
       }
+      #theme-heo .moli-shelf-dialog::backdrop { background: transparent; }
       #theme-heo .moli-shelf-scrim {
         position: absolute;
         inset: 0;
@@ -411,11 +445,11 @@ const Style = () => {
       }
       #theme-heo .moli-shelf-panel {
         position: relative;
-        display: grid;
-        grid-template-columns: 1.1fr 1fr;
+        display: flex;
+        flex-direction: column;
         width: min(52rem, 100%);
         max-height: 100%;
-        overflow: auto;
+        overflow: hidden;
         border-radius: 1.5rem;
         background: var(--heo-color-card);
         color: var(--heo-color-text);
@@ -423,6 +457,13 @@ const Style = () => {
         animation: moli-shelf-pop 0.3s cubic-bezier(0.22, 0.61, 0.36, 1) both;
       }
       .dark #theme-heo .moli-shelf-panel { background: var(--heo-color-card-dark); }
+      #theme-heo .moli-shelf-panel-scroll {
+        display: grid;
+        grid-template-columns: 1.1fr 1fr;
+        min-height: 0;
+        overflow: auto;
+        overscroll-behavior: contain;
+      }
       #theme-heo .moli-shelf-panel-media {
         position: relative;
         aspect-ratio: 1 / 1;
@@ -505,12 +546,14 @@ const Style = () => {
       }
       @keyframes moli-fade-in { from { opacity: 0; } to { opacity: 1; } }
       @media (max-width: 640px) {
-        #theme-heo .moli-shelf-dialog { place-items: end stretch; padding: 0; }
+        #theme-heo .moli-shelf-dialog[open] { place-items: end stretch; padding: 0; }
         #theme-heo .moli-shelf-panel {
-          grid-template-columns: minmax(0, 1fr);
           width: 100%;
           max-height: 92%;
           border-radius: 1.5rem 1.5rem 0 0;
+        }
+        #theme-heo .moli-shelf-panel-scroll {
+          grid-template-columns: minmax(0, 1fr);
           padding-bottom: env(safe-area-inset-bottom, 0px);
         }
         #theme-heo .moli-shelf-panel-media { aspect-ratio: 4 / 3; }
@@ -523,6 +566,8 @@ const Style = () => {
         #theme-heo .moli-shelf-scrim { animation: none; }
         #theme-heo .moli-shelf-tile,
         #theme-heo .moli-shelf-tile img { transition: none; }
+        #theme-heo .moli-shelf-card:hover .moli-shelf-tile,
+        #theme-heo .moli-shelf-card:hover .moli-shelf-tile img { transform: none; }
       }
 
       #theme-heo .moli-link-card {
