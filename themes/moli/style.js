@@ -235,7 +235,6 @@ const Style = () => {
       }
       #theme-heo .moli-notes .notion-page > :first-child { margin-top: 0 !important; }
 
-      #theme-heo .moli-photo img,
       #theme-heo .moli-essay-images img {
         border-radius: 0.75rem !important;
       }
@@ -551,23 +550,267 @@ const Style = () => {
       }
       #theme-heo .moli-link-card:hover .moli-link-avatar { transform: scale(1.08); }
 
-      #theme-heo .moli-album-card {
-        position: relative;
-        display: block;
-        width: 100%;
-        aspect-ratio: 4 / 3;
-        border-radius: 1.25rem;
-        overflow: hidden;
-        background: var(--heo-color-card-muted);
-        color: #fff;
+      /* 相册（参考 Sooty 图库）：深色面板里的瀑布流，照片位置用 transform，切换时带弹性移动 */
+      #theme-heo .moli-gallery-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.25rem 0.75rem;
+        padding-top: 1.5rem;
+        margin-bottom: 1rem;
       }
-      #theme-heo .moli-album-card-info {
+      #theme-heo .moli-gallery-head h1 { font-size: 1.75rem; font-weight: 800; line-height: 1.2; }
+      #theme-heo .moli-gallery-head p {
+        font-size: 0.875rem;
+        color: var(--heo-color-text-secondary);
+        opacity: 0.8;
+      }
+      #theme-heo .moli-gallery {
+        position: relative;
+        padding: 0.75rem;
+        border-radius: 1.25rem;
+        background: #121214;
+        color: #e8e8ec;
+        box-shadow: 0 30px 60px -30px rgba(15, 18, 40, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+      }
+      #theme-heo .moli-gallery-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.25rem 0.25rem 0.75rem;
+      }
+      #theme-heo .moli-gallery-tabs {
+        display: flex;
+        gap: 0.25rem;
+        min-width: 0;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      #theme-heo .moli-gallery-tabs::-webkit-scrollbar { display: none; }
+      #theme-heo .moli-gallery-tabs button {
+        flex: none;
+        display: inline-flex;
+        align-items: baseline;
+        gap: 0.35rem;
+        padding: 0.35rem 0.8rem;
+        border-radius: 0.6rem;
+        font-size: 0.8125rem;
+        color: rgba(255, 255, 255, 0.6);
+        transition: background-color 0.2s, color 0.2s;
+      }
+      #theme-heo .moli-gallery-tabs button span {
+        font-size: 0.7rem;
+        font-variant-numeric: tabular-nums;
+        opacity: 0.6;
+      }
+      #theme-heo .moli-gallery-tabs button:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+      #theme-heo .moli-gallery-tabs button[aria-selected='true'] {
+        color: #fff;
+        font-weight: 600;
+        background: rgba(255, 255, 255, 0.12);
+      }
+      #theme-heo .moli-gallery-size {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        padding: 0.35rem 0.75rem;
+        border-radius: 0.6rem;
+        background: rgba(255, 255, 255, 0.06);
+        color: rgba(255, 255, 255, 0.55);
+        font-size: 0.7rem;
+      }
+      #theme-heo .moli-gallery-size .is-large { font-size: 0.95rem; }
+      #theme-heo .moli-gallery-size input {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 7rem;
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.2);
+        cursor: pointer;
+      }
+      #theme-heo .moli-gallery-size input::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+      }
+      #theme-heo .moli-gallery-size input::-moz-range-thumb {
+        width: 14px;
+        height: 14px;
+        border: 0;
+        border-radius: 50%;
+        background: #fff;
+      }
+      #theme-heo .moli-gallery-meta {
+        padding: 0 0.35rem 0.75rem;
+        font-size: 0.8125rem;
+        color: rgba(255, 255, 255, 0.55);
+      }
+      #theme-heo .moli-gallery-empty {
+        padding: 5rem 0;
+        text-align: center;
+        color: rgba(255, 255, 255, 0.5);
+      }
+      #theme-heo .moli-masonry {
+        position: relative;
+        transition: height 0.5s cubic-bezier(0.2, 0.9, 0.25, 1);
+      }
+      #theme-heo .moli-masonry-item {
         position: absolute;
         left: 0;
+        top: 0;
+        padding: 0;
+        overflow: hidden;
+        border-radius: 0.6rem;
+        background: #1f1f23;
+        cursor: zoom-in;
+        outline: 2px solid transparent;
+        outline-offset: 2px;
+        will-change: transform;
+        transition:
+          transform 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.12),
+          width 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.12),
+          height 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.12),
+          opacity 0.45s,
+          outline-color 0.2s;
+      }
+      #theme-heo .moli-masonry-item:hover,
+      #theme-heo .moli-masonry-item:focus-visible { outline-color: rgba(255, 255, 255, 0.9); }
+      #theme-heo .moli-masonry-item img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.4s;
+      }
+      #theme-heo .moli-masonry-item:hover img { transform: scale(1.03); }
+
+      /* 相册全屏查看 */
+      #theme-heo .moli-viewer { position: fixed; inset: 0; z-index: 120; color: #fff; }
+      #theme-heo .moli-viewer-scrim {
+        position: absolute;
+        inset: 0;
+        background: rgba(8, 8, 10, 0.94);
+        opacity: 0;
+        transition: opacity 0.3s;
+      }
+      #theme-heo .moli-viewer-photo {
+        position: fixed;
+        overflow: hidden;
+        border-radius: 0.5rem;
+        transform-origin: 0 0;
+        transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1);
+      }
+      #theme-heo .moli-viewer-photo img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      #theme-heo .moli-viewer-photo img:not(.is-low) { opacity: 0; transition: opacity 0.3s; }
+      #theme-heo .moli-viewer-photo img.is-ready { opacity: 1; }
+      #theme-heo .moli-viewer-strip,
+      #theme-heo .moli-viewer-close,
+      #theme-heo .moli-viewer-nav,
+      #theme-heo .moli-viewer-bar {
+        opacity: 0;
+        transition: opacity 0.3s, transform 0.3s, background-color 0.2s;
+      }
+      #theme-heo .moli-viewer-strip {
+        position: fixed;
+        top: 0;
+        left: 0;
         right: 0;
-        bottom: 0;
-        padding: 3rem 1.25rem 1.25rem;
-        background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
+        height: 96px;
+        display: flex;
+        align-items: center;
+        justify-content: safe center;
+        gap: 0.4rem;
+        padding: 0 4.5rem 0 1rem;
+        overflow-x: auto;
+        scrollbar-width: none;
+        transform: translateY(-10px);
+      }
+      #theme-heo .moli-viewer-strip::-webkit-scrollbar { display: none; }
+      #theme-heo .moli-viewer-strip button {
+        flex: none;
+        width: 3.25rem;
+        height: 3.25rem;
+        overflow: hidden;
+        border-radius: 0.5rem;
+        opacity: 0.45;
+        outline: 2px solid transparent;
+        outline-offset: 2px;
+        transition: opacity 0.2s, outline-color 0.2s;
+      }
+      #theme-heo .moli-viewer-strip button:hover { opacity: 0.8; }
+      #theme-heo .moli-viewer-strip button[aria-current='true'] { opacity: 1; outline-color: #fff; }
+      #theme-heo .moli-viewer-strip img { width: 100%; height: 100%; object-fit: cover; }
+      #theme-heo .moli-viewer-close {
+        position: fixed;
+        top: 1.75rem;
+        right: 1.25rem;
+        display: grid;
+        place-items: center;
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.1);
+      }
+      #theme-heo .moli-viewer-nav {
+        position: fixed;
+        top: 50%;
+        display: grid;
+        place-items: center;
+        width: 3rem;
+        height: 3rem;
+        margin-top: -1.5rem;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.08);
+      }
+      #theme-heo .moli-viewer-nav.is-prev { left: 1.5rem; }
+      #theme-heo .moli-viewer-nav.is-next { right: 1.5rem; }
+      #theme-heo .moli-viewer-close:hover,
+      #theme-heo .moli-viewer-nav:hover { background: rgba(255, 255, 255, 0.2); }
+      #theme-heo .moli-viewer-bar {
+        position: fixed;
+        left: 50%;
+        bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        max-width: calc(100% - 2rem);
+        padding: 0.5rem 1.1rem;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.1);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        font-size: 0.8125rem;
+        color: rgba(255, 255, 255, 0.85);
+        transform: translate(-50%, 10px);
+      }
+      #theme-heo .moli-viewer-count { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+      #theme-heo .moli-viewer-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.75; }
+      #theme-heo .moli-viewer.is-open .moli-viewer-scrim,
+      #theme-heo .moli-viewer.is-open .moli-viewer-strip,
+      #theme-heo .moli-viewer.is-open .moli-viewer-close { opacity: 1; transform: none; }
+      #theme-heo .moli-viewer.is-open .moli-viewer-nav { opacity: 0.85; }
+      #theme-heo .moli-viewer.is-open .moli-viewer-bar { opacity: 1; transform: translate(-50%, 0); }
+      @media (max-width: 767px) {
+        #theme-heo .moli-gallery { padding: 0.5rem; border-radius: 1rem; }
+        #theme-heo .moli-gallery-size,
+        #theme-heo .moli-viewer-nav { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #theme-heo .moli-masonry,
+        #theme-heo .moli-masonry-item,
+        #theme-heo .moli-viewer-photo { transition: none; }
       }
 
       #theme-heo .moli-essay-bar-item {
