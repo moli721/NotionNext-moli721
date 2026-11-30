@@ -474,10 +474,12 @@ export const useMusicPlayer = source => {
         })
     }
 
-    setCover(current.pic)
+    const known = coverCache.get(current.pic)
+    setCover(known ? coverAt(known, 800) : current.pic)
     if (current.pic) {
       resolveCover(current.pic, ctrl.signal)
         .then(url => {
+          if (ctrl.signal.aborted) return null
           setCover(coverAt(url, 800))
           return readPalette(coverAt(url, 100))
         })
