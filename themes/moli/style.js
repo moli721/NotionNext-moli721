@@ -1620,7 +1620,7 @@ const Style = () => {
         border-color: var(--heo-color-primary);
         color: #fff;
       }
-      .dark #theme-heo .moli-tab.is-active { background: var(--heo-color-accent); border-color: var(--heo-color-accent); }
+      .dark #theme-heo .moli-tab.is-active { background: var(--heo-color-accent); border-color: var(--heo-color-accent); color: #1c1917; }
 
       #theme-heo .moli-bangumi-cover {
         position: relative;
@@ -1647,6 +1647,9 @@ const Style = () => {
 
       /* 音乐馆：「正在听」大卡片 + 圆角封面方格 + 底部玻璃播放条；全屏歌词是原生 dialog */
       #theme-heo #moli-music { --m1: #64748b; --m2: #475569; --m3: #334155; }
+      html:has(#moli-music) #vixcityCanvas { display: none !important; }
+      /* 底部播放条浮在页面上，页脚多留出它的高度，滚到底时不被挡住 */
+      html:has(#moli-music) #theme-heo footer { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
       #theme-heo .moli-music-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; }
       #theme-heo .moli-music-head h1 { font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; }
       #theme-heo .moli-music-head p { color: var(--heo-color-text-secondary); }
@@ -1658,7 +1661,7 @@ const Style = () => {
         font-size: 1.375rem;
         font-weight: 700;
       }
-      #theme-heo .moli-music-sec span { color: var(--heo-color-text-secondary); font-size: 1.125rem; font-weight: 600; }
+      #theme-heo .moli-music-sec span { color: var(--heo-color-text-secondary); font-size: 1rem; font-weight: 600; }
       #theme-heo .moli-music-title,
       #theme-heo .moli-music-artist,
       #theme-heo .moli-music-name,
@@ -1681,6 +1684,7 @@ const Style = () => {
         border-radius: 1.5rem;
         background: #1d1f2b;
         color: #fff;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 16px 36px -12px rgba(0, 0, 0, 0.22);
       }
       #theme-heo .moli-music-hero-bg {
         position: absolute;
@@ -1697,7 +1701,9 @@ const Style = () => {
         position: absolute;
         inset: 0;
         z-index: -1;
-        background: linear-gradient(90deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.12));
+        background:
+          linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, 0.4)),
+          linear-gradient(90deg, rgba(0, 0, 0, 0.52), rgba(0, 0, 0, 0.2));
       }
       #theme-heo .moli-music-hero-cover {
         flex: none;
@@ -1716,9 +1722,24 @@ const Style = () => {
       #theme-heo .moli-music-hero .moli-music-title { margin-top: 0.25rem; font-size: 1.875rem; font-weight: 800; line-height: 1.25; }
       #theme-heo .moli-music-hero .moli-music-artist { margin-top: 0.125rem; opacity: 0.8; }
       #theme-heo .moli-music-line { max-width: 100%; min-height: 1.5rem; margin-top: 0.875rem; font-weight: 600; text-align: left; opacity: 0.9; }
+      #theme-heo .moli-music-line.is-hint { opacity: 0.7; }
+      #theme-heo .moli-music-hero .moli-music-title.is-wrap { white-space: normal; font-size: 1.5rem; }
+      #theme-heo .moli-music-retry {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin-top: 1rem;
+        padding: 0.45rem 1.1rem;
+        border-radius: 999px;
+        background: #fff;
+        color: #111;
+        font-weight: 600;
+      }
+      #theme-heo .moli-music-hero button:focus-visible,
+      #theme-heo .moli-music-hero .moli-music-bar:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
       #theme-heo .moli-music-time {
         position: absolute;
-        right: 1.75rem;
+        right: 2.25rem;
         bottom: 1.75rem;
         display: flex;
         align-items: center;
@@ -1749,9 +1770,13 @@ const Style = () => {
 
       #theme-heo .moli-music-bar { position: relative; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.3); cursor: pointer; }
       #theme-heo .moli-music-bar::before { content: ''; position: absolute; inset: -8px 0; }
+      #theme-heo .moli-music-bar:not(.is-static) { touch-action: none; }
+      #theme-heo .moli-music-bar[aria-disabled='true'] { cursor: default; }
+      #theme-heo .moli-music-bar.is-static { pointer-events: none; }
       #theme-heo .moli-music-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: #fff; transition: width 0.25s linear; }
+      #theme-heo .moli-music-bar i.is-dragging { transition: none; }
       #theme-heo .moli-music-bar:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-      #theme-heo .moli-music-hero .moli-music-bar { position: absolute; left: 1.5rem; right: 1.5rem; bottom: 0.875rem; }
+      #theme-heo .moli-music-hero .moli-music-bar { position: absolute; left: 2.25rem; right: 2.25rem; bottom: 1rem; }
 
       #theme-heo .moli-music-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 1.5rem 1.25rem; }
       #theme-heo .moli-music-card { min-width: 0; text-align: left; }
@@ -1765,7 +1790,15 @@ const Style = () => {
         transition: transform 0.3s, box-shadow 0.3s;
       }
       .dark #theme-heo .moli-music-card-cover { background: #2c2c2e; }
-      #theme-heo .moli-music-card:hover .moli-music-card-cover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16); }
+      #theme-heo .moli-music-card:not(.is-locked):not(.is-skeleton):hover .moli-music-card-cover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16); }
+      #theme-heo .moli-music-card.is-locked { cursor: not-allowed; }
+      #theme-heo .moli-music-card.is-skeleton .moli-music-card-cover { animation: moli-music-pulse 1.4s ease-in-out infinite; }
+      #theme-heo .moli-music-card.is-skeleton .moli-music-name,
+      #theme-heo .moli-music-card.is-skeleton .moli-music-artist { width: 70%; margin-top: 0.5rem; border-radius: 0.375rem; background: var(--heo-color-card-muted); }
+      #theme-heo .moli-music-card.is-skeleton .moli-music-artist { width: 45%; }
+      .dark #theme-heo .moli-music-card.is-skeleton .moli-music-name,
+      .dark #theme-heo .moli-music-card.is-skeleton .moli-music-artist { background: #2c2c2e; }
+      @keyframes moli-music-pulse { 50% { opacity: 0.55; } }
       #theme-heo .moli-music-card-cover img { width: 100%; height: 100%; object-fit: cover; }
       #theme-heo .moli-music-badge {
         position: absolute;
@@ -1782,11 +1815,11 @@ const Style = () => {
         font-size: 0.8125rem;
         font-weight: 700;
         font-variant-numeric: tabular-nums;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.26), 0 0 0 1px rgba(0, 0, 0, 0.1);
       }
-      .dark #theme-heo .moli-music-badge { background: var(--heo-color-accent); }
+      .dark #theme-heo .moli-music-badge { background: var(--heo-color-accent); color: #1c1917; }
       #theme-heo .moli-music-card.is-locked .moli-music-badge,
-      #theme-heo .moli-music-card.is-preview .moli-music-badge { background: rgba(60, 60, 67, 0.72); }
+      #theme-heo .moli-music-card.is-preview .moli-music-badge { background: rgba(60, 60, 67, 0.72); color: #fff; }
       #theme-heo .moli-music-card.is-locked img { filter: grayscale(0.8); opacity: 0.6; }
       #theme-heo .moli-music-card .moli-music-name { margin-top: 0.625rem; font-weight: 600; }
       #theme-heo .moli-music-card .moli-music-artist { font-size: 0.875rem; color: var(--heo-color-text-secondary); }
@@ -1794,6 +1827,7 @@ const Style = () => {
       .dark #theme-heo .moli-music-card.is-current .moli-music-name { color: var(--heo-color-accent); }
       #theme-heo .moli-music-card:focus-visible { outline: none; }
       #theme-heo .moli-music-card:focus-visible .moli-music-card-cover { box-shadow: 0 0 0 3px var(--heo-color-primary); }
+      .dark #theme-heo .moli-music-card:focus-visible .moli-music-card-cover { box-shadow: 0 0 0 3px var(--heo-color-accent); }
 
       #theme-heo .moli-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 0.75rem; }
       #theme-heo .moli-eq i { width: 3px; height: 30%; border-radius: 2px; background: currentColor; animation: moli-eq 1s ease-in-out infinite paused; }
@@ -1805,7 +1839,7 @@ const Style = () => {
       #theme-heo .moli-music-mini {
         position: fixed;
         left: 50%;
-        bottom: 1.125rem;
+        bottom: calc(1.125rem + env(safe-area-inset-bottom, 0px));
         z-index: 35;
         display: flex;
         align-items: center;
@@ -1842,7 +1876,7 @@ const Style = () => {
       #theme-heo .moli-music-toast {
         position: fixed;
         left: 50%;
-        bottom: 6.5rem;
+        bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
         z-index: 60;
         max-width: calc(100% - 2rem);
         padding: 0.625rem 1.125rem;
@@ -1947,16 +1981,20 @@ const Style = () => {
       #theme-heo .moli-lyric-panel .moli-music-ctrl button:hover { background: rgba(255, 255, 255, 0.12); }
       #theme-heo .moli-lyric-panel .moli-music-ctrl button.is-main { width: 4rem; height: 4rem; background: transparent; color: #fff; font-size: 2.25rem; }
       #theme-heo .moli-lyric-lines {
+        position: relative;
         height: 76vh;
-        overflow: hidden;
+        padding: 26vh 0 44vh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
         mask-image: linear-gradient(transparent, #000 14%, #000 78%, transparent);
         -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 78%, transparent);
       }
-      #theme-heo .moli-lyric-track { transition: transform 0.8s cubic-bezier(0.22, 0.61, 0.36, 1); will-change: transform; }
+      #theme-heo .moli-lyric-lines::-webkit-scrollbar { display: none; }
       #theme-heo .moli-lyric-line {
         display: block;
         width: 100%;
-        margin: 0 0 0.75em;
+        margin: 0 0 1em;
         text-align: left;
         font-size: clamp(1.5rem, 2.8vw, 2.375rem);
         font-weight: 800;
@@ -1968,36 +2006,46 @@ const Style = () => {
         transform-origin: left center;
         transition: opacity 0.6s, transform 0.6s, filter 0.6s;
       }
-      #theme-heo .moli-lyric-line small { display: block; margin-top: 0.2em; font-size: 0.55em; font-weight: 600; opacity: 0.85; }
-      #theme-heo .moli-lyric-line:hover { opacity: 0.6; filter: none; }
+      #theme-heo .moli-lyric-line small { display: block; margin-top: 0.3em; font-size: max(0.875rem, 0.58em); font-weight: 600; line-height: 1.45; opacity: 0.85; }
+      #theme-heo .moli-lyric-line:hover,
+      #theme-heo .moli-lyric-line:focus-visible { opacity: 0.75; filter: none; }
+      #theme-heo .moli-lyric-line.is-next { opacity: 0.75; }
+      #theme-heo .moli-lyric-lines.is-browsing .moli-lyric-line:not(.is-active) { opacity: 0.5; filter: none; }
       #theme-heo .moli-lyric-line.is-active { opacity: 1; filter: none; transform: none; }
-      #theme-heo .moli-lyric-empty { padding-top: 30vh; font-size: 1.75rem; font-weight: 800; opacity: 0.5; }
+      #theme-heo .moli-lyric-line.is-gap { font-size: 1.5rem; letter-spacing: 0.3em; }
+      #theme-heo .moli-lyric-line:disabled { opacity: 0.12; cursor: default; }
+      #theme-heo .moli-lyric-empty { font-size: 1.75rem; font-weight: 800; opacity: 0.5; }
 
       @media (max-width: 767px) {
         #theme-heo .moli-music-head h1 { font-size: 1.75rem; }
-        #theme-heo .moli-music-hero { flex-direction: column; align-items: flex-start; gap: 1.25rem; padding: 1.5rem 1.375rem 3.25rem; }
-        #theme-heo .moli-music-hero-cover { width: 8.75rem; height: 8.75rem; }
-        #theme-heo .moli-music-hero .moli-music-title { font-size: 1.5rem; }
-        #theme-heo .moli-music-time { right: 1.375rem; bottom: 1.625rem; }
+        #theme-heo .moli-music-hero { align-items: flex-start; gap: 1rem; min-height: 0; padding: 1.375rem 1.375rem 3.5rem; }
+        #theme-heo .moli-music-hero-cover { width: 5.5rem; height: 5.5rem; border-radius: 0.75rem; }
+        #theme-heo .moli-music-hero .moli-music-title { font-size: 1.375rem; }
+        #theme-heo .moli-music-line { margin-top: 0.5rem; }
+        #theme-heo .moli-music-hero .moli-music-ctrl { margin-top: 0.75rem; }
+        #theme-heo .moli-music-hero .moli-music-ctrl button { width: 2.5rem; height: 2.5rem; }
+        #theme-heo .moli-music-hero .moli-music-ctrl button.is-main { width: 3.25rem; height: 3.25rem; font-size: 1.1rem; }
+        #theme-heo .moli-music-time { right: 1.375rem; bottom: 1.5rem; font-size: 0.875rem; }
+        #theme-heo .moli-music-hero .moli-music-bar { left: 1.375rem; right: 1.375rem; bottom: 0.875rem; }
         #theme-heo .moli-music-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 0.875rem; }
         #theme-heo .moli-music-mini .moli-music-ctrl button:first-child { display: none; }
 
-        #theme-heo .moli-lyric-inner { display: flex; flex-direction: column; align-items: stretch; gap: 1rem; height: 100dvh; padding: 4.25rem 1.25rem 1.5rem; }
+        #theme-heo .moli-lyric-inner { display: flex; flex-direction: column; align-items: stretch; gap: 1rem; height: 100dvh; padding: 4.25rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom, 0px)); }
         #theme-heo .moli-lyric-side { display: contents; }
         #theme-heo .moli-lyric-now { display: flex; order: 1; align-items: center; gap: 0.875rem; }
         #theme-heo .moli-lyric-cover { width: 4rem; flex: none; border-radius: 0.625rem; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35); }
         #theme-heo .moli-lyric-meta { margin-top: 0; }
         #theme-heo .moli-lyric-title { font-size: 1.125rem; }
-        #theme-heo .moli-lyric-lines { order: 2; flex: 1; height: auto; min-height: 0; }
+        #theme-heo .moli-lyric-lines { order: 2; flex: 1; height: auto; min-height: 0; padding: 12vh 0 40vh; }
         #theme-heo .moli-lyric-line { font-size: 1.5rem; }
         #theme-heo .moli-lyric-panel { order: 3; }
-        #theme-heo .moli-lyric-close { top: 0.875rem; left: 0.875rem; }
-        #theme-heo .moli-lyric-empty { padding-top: 20vh; font-size: 1.375rem; }
+        #theme-heo .moli-lyric-close { top: 0.875rem; left: 1.25rem; }
+        #theme-heo .moli-lyric-empty { font-size: 1.375rem; }
       }
       @media (prefers-reduced-motion: reduce) {
         #theme-heo .moli-lyric-blob,
         #theme-heo .moli-eq i { animation: none; }
-        #theme-heo .moli-lyric-track,
+        #theme-heo .moli-music-card.is-skeleton .moli-music-card-cover { animation: none; }
         #theme-heo .moli-lyric-line,
         #theme-heo .moli-music-mini { transition: none; }
         #theme-heo .moli-lyric-view { animation: none; }

@@ -1,28 +1,105 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { getPageCollection } from '../../lib/notionCollection'
 import { Controls, Equalizer, Progress } from './music/Controls'
 import FullLyrics from './music/FullLyrics'
 import { coverAt, fmt, useMusicPlayer } from './music/player'
 import { EmptyState, PageNotes } from './Shared'
 
+const QQ_PATHS = { playlist: 'playlist', album: 'album', albumDetail: 'album', songDetail: 'song' }
+
 /**
- * 从歌单链接里认出平台和编号：网易云、QQ 音乐的歌单 / 专辑 / 单曲
+ * 从歌单链接里认出平台和编号：网易云、QQ 音乐的歌单 / 专辑 / 单曲。
+ * 按域名和路径认，编号要完整；认不出就返回 null，这一行不显示
  */
 export const parseMusicLink = link => {
-  if (!link) return null
-  const netease = link.match(
-    /music\.163\.com.*?(playlist|album|song|artist)\b.*?[?&]id=(\d+)/
-  )
-  if (netease) return { server: 'netease', type: netease[1], id: netease[2] }
-  const qq = link.match(/y\.qq\.com.*?(playlist|album|songDetail)\/(\w+)/)
-  if (qq) {
-    const type = qq[1] === 'songDetail' ? 'song' : qq[1]
-    return { server: 'tencent', type, id: qq[2] }
+  if (typeof link !== 'string') return null
+  let url
+  try {
+    url = new URL(link.trim())
+  } catch (e) {
+    return null
   }
-  const qqShare = link.match(/y\.qq\.com.*?taoge\.html\?.*?id=(\d+)/)
-  if (qqShare) return { server: 'tencent', type: 'playlist', id: qqShare[1] }
+  if (!/^https?:$/.test(url.protocol)) return null
+  const host = url.hostname.toLowerCase()
+
+  // 网易云：music.163.com/playlist?id=…、/#/playlist?id=…、y.music.163.com/m/playlist?id=…
+  if (host === 'music.163.com' || host.endsWith('.music.163.com')) {
+    const hash = url.hash.replace(/^#/, '')
+    const page = hash.startsWith('/') ? new URL(hash, 'https://music.163.com') : url
+    const type = page.pathname.match(/\/(playlist|album|song|artist)\/?$/)?.[1]
+    const id = page.searchParams.get('id')
+    return type && /^\d+$/.test(id || '') ? { server: 'netease', type, id } : null
+  }
+
+  // QQ 音乐：y.qq.com/n/ryqq/playlist/<id>、albumDetail/<mid>、songDetail/<mid>，分享页 taoge.html?id=…
+  if (host === 'y.qq.com' || host.endsWith('.y.qq.com')) {
+    const path = url.pathname.match(/\/(playlist|albumDetail|album|songDetail)\/(\w+)/)
+    if (path) return { server: 'tencent', type: QQ_PATHS[path[1]], id: path[2] }
+    const id = url.searchParams.get('disstid') || url.searchParams.get('id')
+    if (/taoge/.test(url.pathname) && /^\d+$/.test(id || '')) {
+      return { server: 'tencent', type: 'playlist', id }
+    }
+  }
   return null
 }
+
+const badgeOf = (song, isCurrent, playing) => {
+  if (song.state === 'blocked') return '会员'
+  if (song.state === 'preview') return '试听'
+  if (isCurrent) return <Equalizer playing={playing} />
+  return Number.isFinite(song.dur) ? fmt(song.dur) : null // 时长还没读到时先不显示
+}
+
+const stateText = song =>
+  song.state === 'blocked'
+    ? '，会员歌曲，网易云不允许外链播放'
+    : song.state === 'preview'
+      ? '，会员歌曲，只能试听 30 秒'
+      : ''
+
+/** 封面方格单独成块：播放进度每秒变好几次，方格只在换歌、播放暂停、读到时长时才重画 */
+const SongGrid = memo(function SongGrid({ songs, index, playing, loading, onPick }) {
+  if (loading) {
+    return (
+      <div className='moli-music-grid' aria-hidden='true'>
+        {Array.from({ length: 8 }, (_, k) => (
+          <div key={k} className='moli-music-card is-skeleton'>
+            <div className='moli-music-card-cover' />
+            <div className='moli-music-name'>&nbsp;</div>
+            <div className='moli-music-artist'>&nbsp;</div>
+          </div>
+        ))}
+      </div>
+    )
+  }
+  return (
+    <div className='moli-music-grid'>
+      {songs.map((s, k) => {
+        const isCurrent = k === index
+        const badge = badgeOf(s, isCurrent, playing)
+        return (
+          <button
+            key={s.key}
+            type='button'
+            className={`moli-music-card ${isCurrent ? 'is-current' : ''} ${s.state === 'blocked' ? 'is-locked' : ''} ${s.state === 'preview' ? 'is-preview' : ''}`}
+            aria-label={`${s.name} - ${s.artist}${stateText(s)}${isCurrent ? (playing ? '，正在播放，点击暂停' : '，当前这首') : ''}`}
+            aria-current={isCurrent}
+            onClick={() => onPick(k)}>
+            <div className='moli-music-card-cover'>
+              {s.pic && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={s.pic} alt='' loading='lazy' referrerPolicy='no-referrer' />
+              )}
+              {badge !== null && <span className='moli-music-badge'>{badge}</span>}
+            </div>
+            <div className='moli-music-name'>{s.name}</div>
+            <div className='moli-music-artist'>{s.artist}</div>
+          </button>
+        )
+      })}
+    </div>
+  )
+})
 
 /**
  * 音乐馆：页面里的数据库每行一个歌单（名称、链接、排序）。
@@ -48,6 +125,8 @@ const MusicPage = ({ post }) => {
   const [full, setFull] = useState(false)
   const heroRef = useRef(null)
   const [heroInView, setHeroInView] = useState(true)
+  // 页面正文只跟着页面变，不跟着播放进度重画
+  const notes = useMemo(() => <PageNotes post={post} />, [post])
 
   useEffect(() => {
     const hero = heroRef.current
@@ -70,7 +149,10 @@ const MusicPage = ({ post }) => {
     ? { '--m1': colors[0], '--m2': colors[1], '--m3': colors[2] }
     : undefined
   const line = lines[lineIndex]
+  // 还没唱到第一句时提示能看歌词；间奏时显示音符
+  const lyricHint = line ? line.text || '♪' : lines.length ? '查看歌词 ›' : ''
   const miniHidden = heroInView || full
+  const failed = status === 'failed' || status === 'empty'
 
   return (
     <div id='moli-music' style={style}>
@@ -85,6 +167,7 @@ const MusicPage = ({ post }) => {
             <button
               key={p.id}
               type='button'
+              aria-pressed={p.id === playlist.id}
               onClick={() => setListId(p.id)}
               className={`moli-tab ${p.id === playlist.id ? 'is-active' : ''}`}>
               {p.name}
@@ -111,83 +194,68 @@ const MusicPage = ({ post }) => {
           )}
         </button>
         <div className='moli-music-hero-info'>
-          <div className='moli-music-kicker'>{playlist.name}</div>
-          <div className='moli-music-title'>
+          <div className='moli-music-kicker'>
+            {playlist.name}
+            {current?.state === 'preview' && ' · 只能试听 30 秒'}
+          </div>
+          <div className={`moli-music-title ${failed ? 'is-wrap' : ''}`}>
             {current?.name ||
-              (status === 'failed' ? '歌单暂时读不到，稍后刷新再试' : '正在读取歌单…')}
+              (status === 'failed'
+                ? '歌单暂时没读出来'
+                : status === 'empty'
+                  ? '这个歌单里还没有能放的歌'
+                  : '正在读取歌单…')}
           </div>
           <div className='moli-music-artist'>{current?.artist}</div>
-          <button
-            type='button'
-            className='moli-music-line'
-            disabled={!current}
-            onClick={() => setFull(true)}>
-            {line?.text || ''}
-          </button>
+          {current && lyricHint && (
+            <button
+              type='button'
+              className={`moli-music-line ${line ? '' : 'is-hint'}`}
+              aria-label='打开全屏歌词'
+              onClick={() => setFull(true)}>
+              {lyricHint}
+            </button>
+          )}
           {current && <Controls player={player} />}
+          {status === 'failed' && (
+            <button type='button' className='moli-music-retry' onClick={player.reload}>
+              <i className='fas fa-rotate-right' /> 重新读取
+            </button>
+          )}
         </div>
         {current && (
           <div className='moli-music-time'>
-            <i className={`fas ${playing ? 'fa-pause' : 'fa-play'}`} />
+            <i className={`fas ${playing ? 'fa-pause' : 'fa-play'}`} aria-hidden='true' />
             {fmt(player.time)} / {fmt(player.duration)}
           </div>
         )}
-        <Progress player={player} />
+        {current && <Progress player={player} />}
       </section>
 
-      {songs.length > 0 && (
+      {(songs.length > 0 || status === 'loading') && (
         <>
           <h2 className='moli-music-sec'>
             {playlist.name}
-            <span>{songs.length}</span>
+            {songs.length > 0 && <span>{songs.length} 首</span>}
           </h2>
-          <div className='moli-music-grid'>
-            {songs.map((s, k) => {
-              const isCurrent = k === index
-              return (
-                <button
-                  key={s.key}
-                  type='button'
-                  className={`moli-music-card ${isCurrent ? 'is-current' : ''} ${s.bad ? 'is-locked' : ''} ${s.preview ? 'is-preview' : ''}`}
-                  aria-label={`${s.name} - ${s.artist}${s.bad ? '（会员歌曲，放不了）' : s.preview ? '（会员歌曲，只能试听 30 秒）' : ''}`}
-                  aria-current={isCurrent}
-                  onClick={() => player.playAt(k)}>
-                  <div className='moli-music-card-cover'>
-                    {s.pic && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={s.pic} alt='' loading='lazy' referrerPolicy='no-referrer' />
-                    )}
-                    <span className='moli-music-badge'>
-                      {s.bad ? (
-                        '会员'
-                      ) : isCurrent ? (
-                        <Equalizer playing={playing} />
-                      ) : s.preview ? (
-                        '试听'
-                      ) : Number.isFinite(s.dur) ? (
-                        fmt(s.dur)
-                      ) : (
-                        k + 1
-                      )}
-                    </span>
-                  </div>
-                  <div className='moli-music-name'>{s.name}</div>
-                  <div className='moli-music-artist'>{s.artist}</div>
-                </button>
-              )
-            })}
-          </div>
+          <SongGrid
+            songs={songs}
+            index={index}
+            playing={playing}
+            loading={status === 'loading'}
+            onPick={player.playAt}
+          />
         </>
       )}
 
-      <PageNotes post={post} />
+      {notes}
 
       {current && (
         <div className={`moli-music-mini ${miniHidden ? '' : 'is-shown'}`} inert={miniHidden ? '' : undefined}>
           <button
             type='button'
             className='moli-music-mini-open'
-            aria-label='打开全屏歌词'
+            aria-label={`打开全屏歌词：${current.name}`}
             onClick={() => setFull(true)}>
             {cover && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -199,11 +267,13 @@ const MusicPage = ({ post }) => {
             </span>
           </button>
           <Controls player={player} />
-          <Progress player={player} />
+          <Progress player={player} interactive={false} />
         </div>
       )}
 
-      {full && <FullLyrics player={player} style={style} onClose={() => setFull(false)} />}
+      {full && current && (
+        <FullLyrics player={player} style={style} onClose={() => setFull(false)} />
+      )}
 
       <div className={`moli-music-toast ${player.notice ? 'is-shown' : ''}`} role='status'>
         {player.notice}

@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import { fmt } from './player'
 
 /** 上一首、播放 / 暂停、下一首 */
@@ -19,30 +20,67 @@ export const Controls = ({ player, className = '' }) => (
   </div>
 )
 
-/** 进度条：点哪跳到哪，键盘左右键前后 5 秒 */
-export const Progress = ({ player, className = '' }) => {
-  const { time, duration, seekTo } = player
-  const ready = Number.isFinite(duration) && duration > 0
+/**
+ * 进度条：点哪跳到哪，按住能拖；键盘左右键前后 5 秒，Home / End 到头尾。
+ * interactive=false 时只显示进度（底部播放条那条细线，免得点歌词时误触）
+ */
+export const Progress = ({ player, className = '', interactive = true }) => {
+  const { time, duration, seekTo, seekable } = player
+  const [drag, setDrag] = useState(null)
+  const dragging = useRef(false)
+  const known = Number.isFinite(duration) && duration > 0
+  const ratio = drag ?? (known ? Math.min(1, time / duration) : 0)
+  const fill = <i className={drag === null ? '' : 'is-dragging'} style={{ width: `${ratio * 100}%` }} />
+
+  if (!interactive) {
+    return (
+      <div className={`moli-music-bar is-static ${className}`} aria-hidden='true'>
+        {fill}
+      </div>
+    )
+  }
+
+  const at = e => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))
+  }
+  const onKeyDown = e => {
+    const jump = { ArrowRight: time + 5, ArrowLeft: time - 5, Home: 0, End: duration }[e.key]
+    if (jump === undefined) return
+    e.preventDefault()
+    seekTo(jump)
+  }
+
   return (
     <div
       className={`moli-music-bar ${className}`}
       role='slider'
-      tabIndex={0}
+      tabIndex={seekable ? 0 : -1}
       aria-label='播放进度'
+      aria-disabled={!seekable}
       aria-valuemin={0}
-      aria-valuemax={ready ? Math.round(duration) : 0}
+      aria-valuemax={known ? Math.round(duration) : 0}
       aria-valuenow={Math.round(time)}
       aria-valuetext={`${fmt(time)} / ${fmt(duration)}`}
-      onClick={e => {
-        if (!ready) return
-        const r = e.currentTarget.getBoundingClientRect()
-        seekTo(((e.clientX - r.left) / r.width) * duration)
+      onPointerDown={e => {
+        if (!seekable) return
+        dragging.current = true
+        e.currentTarget.setPointerCapture(e.pointerId)
+        setDrag(at(e))
       }}
-      onKeyDown={e => {
-        if (e.key === 'ArrowRight') seekTo(time + 5)
-        if (e.key === 'ArrowLeft') seekTo(time - 5)
-      }}>
-      <i style={{ width: ready ? `${(time / duration) * 100}%` : 0 }} />
+      onPointerMove={e => dragging.current && setDrag(at(e))}
+      onPointerUp={e => {
+        if (!dragging.current) return
+        dragging.current = false
+        seekTo(at(e) * duration)
+        setDrag(null)
+      }}
+      onPointerCancel={() => {
+        dragging.current = false
+        setDrag(null)
+      }}
+      onKeyDown={onKeyDown}>
+      {fill}
     </div>
   )
 }
