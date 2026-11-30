@@ -1,11 +1,9 @@
-import { siteConfig } from '@/lib/config'
-import { loadExternalResource } from '@/lib/utils'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getPageCollection } from '../../lib/notionCollection'
+import { Controls, Equalizer, Progress } from './music/Controls'
+import FullLyrics from './music/FullLyrics'
+import { coverAt, fmt, useMusicPlayer } from './music/player'
 import { EmptyState, PageNotes } from './Shared'
-
-const APLAYER_CSS =
-  'https://cdnjs.cloudflare.com/ajax/libs/aplayer/1.10.1/APlayer.min.css'
 
 /**
  * 从歌单链接里认出平台和编号：网易云、QQ 音乐的歌单 / 专辑 / 单曲
@@ -26,18 +24,10 @@ export const parseMusicLink = link => {
   return null
 }
 
-const metingUrl = ({ server, type, id }) =>
-  siteConfig(
-    'MUSIC_PLAYER_METING_API',
-    'https://api.i-meto.com/meting/api?server=:server&type=:type&id=:id&r=:r'
-  )
-    .replace(':server', server)
-    .replace(':type', type)
-    .replace(':id', id)
-    .replace(':r', Math.random())
-
 /**
- * 音乐馆：页面里的数据库每行一个歌单（名称、链接、排序），播放器只在这一页加载
+ * 音乐馆：页面里的数据库每行一个歌单（名称、链接、排序）。
+ * 上面「正在听」大卡片，下面圆角封面方格；大卡片滚出屏幕后，底部浮出玻璃播放条；
+ * 点封面、歌词或播放条打开全屏歌词。
  */
 const MusicPage = ({ post }) => {
   const playlists = useMemo(
@@ -53,101 +43,19 @@ const MusicPage = ({ post }) => {
   )
   const [listId, setListId] = useState(null)
   const playlist = playlists.find(p => p.id === listId) || playlists[0]
-
-  const playerRef = useRef(null)
-  const apRef = useRef(null)
-  const lyricsRef = useRef(null)
-  const [song, setSong] = useState(null)
-  const [playing, setPlaying] = useState(false)
-  const [lyrics, setLyrics] = useState({ lines: [], index: 0 })
-  const [failed, setFailed] = useState(false)
+  const player = useMusicPlayer(playlist?.source)
+  const { songs, status, index, current, playing, cover, colors, lines, lineIndex } = player
+  const [full, setFull] = useState(false)
+  const heroRef = useRef(null)
+  const [heroInView, setHeroInView] = useState(true)
 
   useEffect(() => {
-    if (!playlist) return
-    let ap = null
-    let timer = null
-    let alive = true
-    setFailed(false)
-    setSong(null)
-    setLyrics({ lines: [], index: 0 })
-
-    const start = async () => {
-      loadExternalResource(APLAYER_CSS, 'css')
-      await loadExternalResource(siteConfig('MUSIC_PLAYER_CDN_URL'), 'js')
-      const res = await fetch(metingUrl(playlist.source))
-      const list = await res.json()
-      if (!alive) return
-      if (!window.APlayer || !Array.isArray(list) || list.length === 0) {
-        setFailed(true)
-        return
-      }
-      // 网易云的播放地址用官方外链：公共接口的服务器在国外，拿不到国内能播的地址
-      const songUrl = s => {
-        const id = s.url?.match(/[?&]id=(\d+)/)?.[1]
-        return playlist.source.server === 'netease' && id
-          ? `https://music.163.com/song/media/outer/url?id=${id}.mp3`
-          : s.url
-      }
-      const audio = list.map(s => ({
-        name: s.title || s.name,
-        artist: s.author || s.artist,
-        url: songUrl(s),
-        cover: s.pic || s.cover,
-        lrc: s.lrc
-      }))
-      ap = new window.APlayer({
-        container: playerRef.current,
-        audio,
-        lrcType: 3,
-        listFolded: false,
-        listMaxHeight: '320px',
-        order: siteConfig('MUSIC_PLAYER_ORDER') || 'list',
-        theme: '#ffffff',
-        preload: 'none'
-      })
-      const sync = () => {
-        const index = ap.list.index
-        setSong(audio[index])
-        setLyrics(prev => {
-          const lines = ap.lrc?.current || []
-          const lineIndex = ap.lrc?.index || 0
-          return prev.lines === lines && prev.index === lineIndex
-            ? prev
-            : { lines, index: lineIndex }
-        })
-      }
-      apRef.current = ap
-      ap.on('listswitch', () => setTimeout(sync, 0))
-      ap.on('timeupdate', sync)
-      ap.on('play', () => setPlaying(true))
-      ap.on('pause', () => setPlaying(false))
-      // 歌词是播放器在后台下载的，下载完没有通知，定时同步一次
-      timer = setInterval(sync, 1000)
-      sync()
-    }
-    start().catch(() => alive && setFailed(true))
-
-    return () => {
-      alive = false
-      clearInterval(timer)
-      apRef.current = null
-      setPlaying(false)
-      ap?.destroy()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const hero = heroRef.current
+    if (!hero) return
+    const observer = new IntersectionObserver(([entry]) => setHeroInView(entry.isIntersecting))
+    observer.observe(hero)
+    return () => observer.disconnect()
   }, [playlist?.id])
-
-  // 当前歌词行滚到中间
-  useEffect(() => {
-    const box = lyricsRef.current
-    const line = box?.querySelector('.is-active')
-    if (box && line) {
-      box.scrollTo({
-        top: line.offsetTop - box.clientHeight / 2 + line.clientHeight / 2,
-        behavior: 'smooth'
-      })
-    }
-  }, [lyrics.index, lyrics.lines])
 
   if (!playlist) {
     return (
@@ -158,92 +66,148 @@ const MusicPage = ({ post }) => {
     )
   }
 
-  return (
-    <div id='moli-music'>
-      <section className='moli-music-stage wow fadeInUp'>
-        {song?.cover && (
-          <div
-            className='moli-music-bg'
-            style={{ backgroundImage: `url("${song.cover}")` }}
-          />
-        )}
-        <div className='relative z-10 grid gap-8 p-6 md:p-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'>
-          <div className='flex flex-col items-center md:items-start'>
-            <div className='text-sm font-semibold tracking-wider opacity-80'>
-              {post?.title}
-            </div>
-            {playlists.length > 1 ? (
-              <div className='mt-3 flex flex-wrap gap-2'>
-                {playlists.map(p => (
-                  <button
-                    key={p.id}
-                    type='button'
-                    onClick={() => setListId(p.id)}
-                    className={`moli-tab is-light ${p.id === playlist.id ? 'is-active' : ''}`}>
-                    {p.name}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <h1 className='mt-2 text-2xl md:text-3xl font-extrabold'>
-                {playlist.name}
-              </h1>
-            )}
-            <div className='moli-music-cover mt-6'>
-              {song?.cover && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={song.cover} alt={song.name} className='w-full h-full object-cover' />
-              )}
-            </div>
-            <div className='mt-5 text-center md:text-left'>
-              <div className='text-xl font-bold'>{song?.name || '加载中…'}</div>
-              <div className='mt-1 opacity-75'>{song?.artist}</div>
-            </div>
-            <div className='mt-5 flex items-center gap-4'>
-              <button
-                type='button'
-                title='上一首'
-                onClick={() => apRef.current?.skipBack()}
-                className='moli-music-button'>
-                <i className='fas fa-backward-step' />
-              </button>
-              <button
-                type='button'
-                title={playing ? '暂停' : '播放'}
-                onClick={() => apRef.current?.toggle()}
-                className='moli-music-button is-main'>
-                <i className={`fas ${playing ? 'fa-pause' : 'fa-play'}`} />
-              </button>
-              <button
-                type='button'
-                title='下一首'
-                onClick={() => apRef.current?.skipForward()}
-                className='moli-music-button'>
-                <i className='fas fa-forward-step' />
-              </button>
-            </div>
-          </div>
+  const style = colors
+    ? { '--m1': colors[0], '--m2': colors[1], '--m3': colors[2] }
+    : undefined
+  const line = lines[lineIndex]
+  const miniHidden = heroInView || full
 
-          <div ref={lyricsRef} className='moli-lyrics'>
-            {failed && <p className='opacity-80'>歌单暂时读不到，稍后刷新再试</p>}
-            {!failed && lyrics.lines.length === 0 && (
-              <p className='opacity-60'>{song ? '暂无歌词' : ''}</p>
-            )}
-            {lyrics.lines.map(([, text], i) => (
-              <p
-                key={i}
-                className={i === lyrics.index ? 'is-active' : ''}>
-                {text || '·'}
-              </p>
-            ))}
+  return (
+    <div id='moli-music' style={style}>
+      <header className='moli-music-head'>
+        <h1>{post?.title}</h1>
+        {post?.summary && <p>{post.summary}</p>}
+      </header>
+
+      {playlists.length > 1 && (
+        <div className='mt-4 flex flex-wrap gap-2'>
+          {playlists.map(p => (
+            <button
+              key={p.id}
+              type='button'
+              onClick={() => setListId(p.id)}
+              className={`moli-tab ${p.id === playlist.id ? 'is-active' : ''}`}>
+              {p.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <h2 className='moli-music-sec'>正在听</h2>
+      <section ref={heroRef} className='moli-music-hero'>
+        <div
+          className='moli-music-hero-bg'
+          style={cover ? { backgroundImage: `url("${coverAt(cover, 300)}")` } : undefined}
+        />
+        <button
+          type='button'
+          className='moli-music-hero-cover'
+          aria-label='打开全屏歌词'
+          disabled={!current}
+          onClick={() => setFull(true)}>
+          {cover && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={cover} alt='' referrerPolicy='no-referrer' />
+          )}
+        </button>
+        <div className='moli-music-hero-info'>
+          <div className='moli-music-kicker'>{playlist.name}</div>
+          <div className='moli-music-title'>
+            {current?.name ||
+              (status === 'failed' ? '歌单暂时读不到，稍后刷新再试' : '正在读取歌单…')}
           </div>
+          <div className='moli-music-artist'>{current?.artist}</div>
+          <button
+            type='button'
+            className='moli-music-line'
+            disabled={!current}
+            onClick={() => setFull(true)}>
+            {line?.text || ''}
+          </button>
+          {current && <Controls player={player} />}
         </div>
-        <div className='relative z-10 px-3 pb-3 md:px-6 md:pb-6'>
-          <div ref={playerRef} />
-        </div>
+        {current && (
+          <div className='moli-music-time'>
+            <i className={`fas ${playing ? 'fa-pause' : 'fa-play'}`} />
+            {fmt(player.time)} / {fmt(player.duration)}
+          </div>
+        )}
+        <Progress player={player} />
       </section>
 
+      {songs.length > 0 && (
+        <>
+          <h2 className='moli-music-sec'>
+            {playlist.name}
+            <span>{songs.length}</span>
+          </h2>
+          <div className='moli-music-grid'>
+            {songs.map((s, k) => {
+              const isCurrent = k === index
+              return (
+                <button
+                  key={s.key}
+                  type='button'
+                  className={`moli-music-card ${isCurrent ? 'is-current' : ''} ${s.bad ? 'is-locked' : ''} ${s.preview ? 'is-preview' : ''}`}
+                  aria-label={`${s.name} - ${s.artist}${s.bad ? '（会员歌曲，放不了）' : s.preview ? '（会员歌曲，只能试听 30 秒）' : ''}`}
+                  aria-current={isCurrent}
+                  onClick={() => player.playAt(k)}>
+                  <div className='moli-music-card-cover'>
+                    {s.pic && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={s.pic} alt='' loading='lazy' referrerPolicy='no-referrer' />
+                    )}
+                    <span className='moli-music-badge'>
+                      {s.bad ? (
+                        '会员'
+                      ) : isCurrent ? (
+                        <Equalizer playing={playing} />
+                      ) : s.preview ? (
+                        '试听'
+                      ) : Number.isFinite(s.dur) ? (
+                        fmt(s.dur)
+                      ) : (
+                        k + 1
+                      )}
+                    </span>
+                  </div>
+                  <div className='moli-music-name'>{s.name}</div>
+                  <div className='moli-music-artist'>{s.artist}</div>
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
+
       <PageNotes post={post} />
+
+      {current && (
+        <div className={`moli-music-mini ${miniHidden ? '' : 'is-shown'}`} inert={miniHidden ? '' : undefined}>
+          <button
+            type='button'
+            className='moli-music-mini-open'
+            aria-label='打开全屏歌词'
+            onClick={() => setFull(true)}>
+            {cover && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={coverAt(cover, 200)} alt='' referrerPolicy='no-referrer' />
+            )}
+            <span className='min-w-0'>
+              <span className='moli-music-name'>{current.name}</span>
+              <span className='moli-music-artist'>{line?.text || current.artist}</span>
+            </span>
+          </button>
+          <Controls player={player} />
+          <Progress player={player} />
+        </div>
+      )}
+
+      {full && <FullLyrics player={player} style={style} onClose={() => setFull(false)} />}
+
+      <div className={`moli-music-toast ${player.notice ? 'is-shown' : ''}`} role='status'>
+        {player.notice}
+      </div>
     </div>
   )
 }
