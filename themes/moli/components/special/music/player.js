@@ -428,6 +428,11 @@ export const useMusicPlayer = source => {
     let cursor = 0
     const lane = async () => {
       while (!ctrl.signal.aborted && cursor < Math.min(live.current.songs.length, PROBE_MAX)) {
+        // 有歌在放时先停下，别和正在放的歌抢网速（实测会卡在开头几秒）
+        if (audioRef.current && !audioRef.current.paused) {
+          await new Promise(resolve => setTimeout(resolve, 1000))
+          continue
+        }
         const song = live.current.songs[cursor++]
         if (!song || Number.isFinite(song.dur) || song.state === 'blocked') continue
         const result = await probe(song.src, ctrl.signal)
