@@ -128,10 +128,14 @@ const MusicPage = ({ post }) => {
   // 页面正文只跟着页面变，不跟着播放进度重画
   const notes = useMemo(() => <PageNotes post={post} />, [post])
 
+  // 大卡片一开始滚出视野（露出不到九成，顶栏挡住的不算）就浮出底部播放条
   useEffect(() => {
     const hero = heroRef.current
     if (!hero) return
-    const observer = new IntersectionObserver(([entry]) => setHeroInView(entry.isIntersecting))
+    const observer = new IntersectionObserver(
+      ([entry]) => setHeroInView(entry.intersectionRatio >= 0.9),
+      { rootMargin: '-64px 0px 0px 0px', threshold: [0, 0.9] }
+    )
     observer.observe(hero)
     return () => observer.disconnect()
   }, [playlist?.id])
@@ -190,7 +194,7 @@ const MusicPage = ({ post }) => {
           onClick={() => setFull(true)}>
           {cover && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={cover} alt='' referrerPolicy='no-referrer' />
+            <img key={current?.key} src={cover} alt='' referrerPolicy='no-referrer' />
           )}
         </button>
         <div className='moli-music-hero-info'>
@@ -259,7 +263,7 @@ const MusicPage = ({ post }) => {
             onClick={() => setFull(true)}>
             {cover && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={coverAt(cover, 200)} alt='' referrerPolicy='no-referrer' />
+              <img key={current.key} src={coverAt(cover, 200)} alt='' referrerPolicy='no-referrer' />
             )}
             <span className='min-w-0'>
               <span className='moli-music-name'>{current.name}</span>

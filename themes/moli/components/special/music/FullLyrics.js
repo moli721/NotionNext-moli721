@@ -101,7 +101,7 @@ const FullLyrics = ({ player, style, onClose }) => {
       <div className='moli-lyric-bg' aria-hidden='true'>
         {cover && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={cover} alt='' referrerPolicy='no-referrer' />
+          <img key={current.key} src={cover} alt='' referrerPolicy='no-referrer' />
         )}
         <i className='moli-lyric-blob is-1' />
         <i className='moli-lyric-blob is-2' />
@@ -117,7 +117,13 @@ const FullLyrics = ({ player, style, onClose }) => {
           <div className='moli-lyric-now'>
             {cover ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img className='moli-lyric-cover' src={cover} alt='' referrerPolicy='no-referrer' />
+              <img
+                key={current.key}
+                className='moli-lyric-cover'
+                src={cover}
+                alt=''
+                referrerPolicy='no-referrer'
+              />
             ) : (
               <div className='moli-lyric-cover' />
             )}
