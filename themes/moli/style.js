@@ -1546,21 +1546,33 @@ const Style = () => {
       }
       #theme-heo .moli-info-card:hover .moli-info-avatar { opacity: 0; transform: scale(0); }
       #theme-heo .moli-info-card:hover .moli-info-intro { opacity: 1; transform: none; }
+      /* 底部：名字和三个圆按钮在一行、上下居中；签名单独一行，占满整个宽度 */
       #theme-heo .moli-info-bottom {
-        display: flex;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
+        column-gap: 0.75rem;
+        row-gap: 0.4rem;
         width: 100%;
         margin-top: auto;
       }
-      #theme-heo .moli-info-name { display: grid; gap: 0.35rem; min-width: 0; color: #fff; }
-      #theme-heo .moli-info-name span { font-size: 1.375rem; font-weight: 800; line-height: 1.1; }
-      #theme-heo .moli-info-name small {
+      #theme-heo .moli-info-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: #fff;
+        font-size: 1.375rem;
+        font-weight: 800;
+        line-height: 1.2;
+      }
+      #theme-heo .moli-info-bio {
+        grid-column: 1 / -1;
         display: -webkit-box;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 2;
         overflow: hidden;
+        color: #fff;
         font-size: 0.75rem;
         line-height: 1.4;
         opacity: 0.7;

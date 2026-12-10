@@ -88,8 +88,7 @@ export function InfoCard(props) {
         <SmartLink
           href={siteConfig('HEO_INFO_CARD_URL1', null, CONFIG) || '/'}
           className='moli-info-name'>
-          <span>{author}</span>
-          {siteConfig('BIO') && <small>{siteConfig('BIO')}</small>}
+          {author}
         </SmartLink>
         <div className='moli-info-links'>
           {links.map(link => (
@@ -102,6 +101,7 @@ export function InfoCard(props) {
             </SmartLink>
           ))}
         </div>
+        {siteConfig('BIO') && <p className='moli-info-bio'>{siteConfig('BIO')}</p>}
       </div>
     </div>
   )
