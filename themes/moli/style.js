@@ -1419,6 +1419,36 @@ const Style = () => {
 
 
       /* —— MOLI：侧边栏资料卡（流动渐变底、会转的圆头像，鼠标移上去换成自我介绍） —— */
+      /* 右侧栏公告卡片：红色喇叭标题，正文居中，链接用紫红色 */
+      #theme-heo .moli-notice-title {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 1.05rem;
+        font-weight: 700;
+      }
+      #theme-heo .moli-notice-title i { color: #ef4444; font-size: 1.1rem; }
+      /* heo 原来把公告文字固定成白色（它的公告放在彩色卡片上），这里跟着页面文字颜色走 */
+      #theme-heo .moli-notice #announcement-content .notion { color: inherit; }
+      #theme-heo .moli-notice #notion-article,
+      #theme-heo .moli-notice .notion { padding: 0; margin: 0; width: 100%; }
+      #theme-heo .moli-notice .notion-text {
+        margin: 0.35rem 0 0;
+        padding: 0;
+        text-align: center;
+        font-size: 0.95rem;
+        line-height: 1.7;
+      }
+      #theme-heo .moli-notice #announcement-content .notion-link {
+        color: #d946ef;
+        border-bottom: none !important;
+        background: none;
+        text-decoration: none;
+        opacity: 1;
+      }
+      .dark #theme-heo .moli-notice #announcement-content .notion-link { color: #e879f9; }
+      #theme-heo .moli-notice #announcement-content .notion-link:hover { text-decoration: underline; }
+
       #theme-heo .moli-info-card {
         position: relative;
         display: flex;

@@ -23,6 +23,7 @@ import { loadWowJS } from '@/lib/plugins/wow'
 import { isBrowser } from '@/lib/utils'
 import { Transition } from '@headlessui/react'
 import SmartLink from '@/components/SmartLink'
+import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import BlogPostArchive from './components/BlogPostArchive'
@@ -148,9 +149,27 @@ const LayoutBase = props => {
  * @param {*} props
  * @returns
  */
+/**
+ * 首页标签页标题：「作者 - 简介」，比如「陌离 - 心之所向，素履以往」，盖过通用 SEO 组件的「站名 | 简介」。
+ * Next 的 Head 里谁最后更新谁生效；通用 SEO 组件跟着路由和全局状态重新渲染，
+ * 这里也读这两样，保证和它一起更新、排在它后面
+ */
+const HomeTitle = ({ siteInfo }) => {
+  useGlobal()
+  useRouter()
+  const title = [siteConfig('AUTHOR'), siteInfo?.description].filter(Boolean).join(' - ')
+  if (!title) return null
+  return (
+    <Head>
+      <title>{title}</title>
+    </Head>
+  )
+}
+
 const LayoutIndex = props => {
   return (
     <div id='post-outer-wrapper' className='px-5 md:px-0'>
+      <HomeTitle siteInfo={props.siteInfo} />
       {/* 说说滚动条 */}
       <EssayBar />
       {/* 文章分类条 */}
