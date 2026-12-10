@@ -147,17 +147,22 @@ const AlbumPage = ({ post }) => {
     if (color) list = list.filter(p => families[p.key]?.includes(color))
     if (sort === 'new' || sort === 'old') {
       const dir = sort === 'new' ? -1 : 1
-      // 没填日期的相册不管哪个方向都排在最后
+      const index = new Map(photos.map((p, i) => [p.key, i]))
+      // 先比相册日期，没填日期的相册不管哪个方向都排在最后；
+      // 日期一样（或都没填）时按照片放进去的先后，当作拍摄先后：新到旧就倒过来
       list = [...list].sort((a, b) => {
         const [ta, tb] = [a.album.time, b.album.time]
-        if (!ta || !tb) return !ta - !tb
-        return (ta - tb) * dir
+        if (ta !== tb) {
+          if (!ta || !tb) return !ta - !tb
+          return (ta - tb) * dir
+        }
+        return (index.get(a.key) - index.get(b.key)) * dir
       })
     } else if (sort === 'shuffle') {
       list = [...list].sort((a, b) => seeded(a.key, shuffle) - seeded(b.key, shuffle))
     }
     return list
-  }, [base, color, families, sort, shuffle])
+  }, [photos, base, color, families, sort, shuffle])
 
   // 信息面板开着时总要有一张选中的照片
   useEffect(() => {

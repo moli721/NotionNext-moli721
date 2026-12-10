@@ -699,6 +699,7 @@ const Style = () => {
         outline: 2px solid var(--g-ring);
         outline-offset: 2px;
       }
+      #theme-heo .moli-pop button:focus-visible { outline-offset: -2px; }
       /* 全站的鼠标跟随彩点会落在照片上，相册页不放 */
       html:has(#moli-album) #vixcityCanvas { display: none !important; }
 
