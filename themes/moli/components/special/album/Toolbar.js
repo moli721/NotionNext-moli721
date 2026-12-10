@@ -82,12 +82,16 @@ const Toolbar = props => {
   const album = albums.find(a => a.id === albumId)
   const base = album ? album.photos.length : total
 
-  // 小面板打开后焦点放到选中项（没有就第一项）；Esc 关掉并把焦点还给按钮
+  // 用键盘打开小面板时，焦点放到选中项（没有就第一项）；用鼠标点开时不动焦点，免得出现焦点框。
+  // Esc 关掉并把焦点还给按钮
+  const byKeyboard = useRef(false)
   useEffect(() => {
     if (!open) return
     const bar = barRef.current
     const pop = bar?.querySelector('.moli-pop')
-    ;(pop?.querySelector('[aria-pressed="true"]') || pop?.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true })
+    if (byKeyboard.current) {
+      ;(pop?.querySelector('[aria-pressed="true"]') || pop?.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true })
+    }
     const onDown = e => !bar?.contains(e.target) && setOpen(null)
     const onKey = e => {
       if (e.key !== 'Escape') return
@@ -116,8 +120,9 @@ const Toolbar = props => {
         title={title}
         aria-label={title}
         aria-expanded={open === key}
-        onClick={() => {
+        onClick={e => {
           if (key === 'color') onOpenColors()
+          byKeyboard.current = e.detail === 0
           setOpen(o => (o === key ? null : key))
         }}>
         <i className={icon} />
