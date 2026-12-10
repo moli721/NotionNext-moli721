@@ -63,7 +63,7 @@ const BlogPostArchive = ({ posts = [], archiveTitle, siteInfo }) => {
                         <SmartLink
                           passHref
                           href={`/category/${post.category}`}
-                          className='cursor-pointer text-xs font-normal menu-link hover:text-[var(--heo-color-primary)] dark:text-gray-600 transform'>
+                          className='cursor-pointer text-xs font-normal menu-link hover:text-[var(--heo-color-primary)] dark:text-gray-400 transform'>
                           {post.category}
                         </SmartLink>
                       </div>
