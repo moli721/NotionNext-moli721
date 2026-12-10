@@ -1,6 +1,7 @@
 import Live2D from '@/components/Live2D'
 import dynamic from 'next/dynamic'
 import { AnalyticsCard } from './AnalyticsCard'
+import Announcement from './Announcement'
 import Card from './Card'
 import Catalog from './Catalog'
 import { InfoCard } from './InfoCard'
@@ -27,7 +28,7 @@ const FaceBookPage = dynamic(
  * @returns
  */
 export default function SideRight(props) {
-  const { post, lock, tagOptions, currentTag, rightAreaSlot } = props
+  const { post, lock, tagOptions, currentTag, rightAreaSlot, notice } = props
 
   // 只摘取标签的前60个，防止右侧过长
   const sortedTags = tagOptions?.slice(0, 60) || []
@@ -35,6 +36,8 @@ export default function SideRight(props) {
   return (
     <div id='sideRight' className='hidden xl:block w-72 space-y-4 h-full'>
       <InfoCard {...props} className='w-72 wow fadeInUp' />
+
+      <Announcement post={notice} />
 
       <div className='sticky top-20 space-y-4'>
         {/* 文章页显示目录（上锁文章不显示） */}
